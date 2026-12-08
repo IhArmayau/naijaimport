@@ -1,7 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
 
-// TRENDING - Jumia style: Import Price + Kano Price + Discount
 const TRENDING = [
   { name: "Mini Projector", img: "https://images.unsplash.com/photo-1593784991095-a205069470b6?w=500&q=80", kano: 85000, importPrice: 9946, rating: "4.8", reviews: "2,340", tag: "-88%", icon: "📽️", stock: "In Stock" },
   { name: "Wireless Earbuds", img: "https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=500&q=80", kano: 18000, importPrice: 4200, rating: "4.6", reviews: "1,120", tag: "-77%", icon: "🎧", stock: "In Stock" },
@@ -24,54 +23,48 @@ const CATEGORIES = [
   { name: "Solar", icon: "☀️", query: "Solar Light" },
 ];
 
-// SMART QUALITY - Changes with product, NOT only Projector
+// SMART QUALITY - SHORT TEXT SO NO CUT
 function getQualities(productName: string) {
   const n = (productName || "").toLowerCase();
   if (n.includes("projector")) return [
-    { id: "cheap", label: "Cheap", desc: "720p • Low Bright" },
-    { id: "standard", label: "Standard", desc: "1080p • Balanced" },
-    { id: "premium", label: "Premium", desc: "1080p • 5000 Lumens" },
+    { id: "cheap", label: "Cheap", desc: "720p" },
+    { id: "standard", label: "Standard", desc: "1080p" },
+    { id: "premium", label: "Premium", desc: "1080p • 5000L" },
   ];
   if (n.includes("earbud") || n.includes("airpod") || n.includes("earphone")) return [
-    { id: "cheap", label: "Cheap", desc: "Basic • No ANC" },
-    { id: "standard", label: "Standard", desc: "BT 5.3 • 24h Battery" },
-    { id: "premium", label: "Premium", desc: "ANC • 36h Battery" },
+    { id: "cheap", label: "Cheap", desc: "Basic" },
+    { id: "standard", label: "Standard", desc: "24h Battery" },
+    { id: "premium", label: "Premium", desc: "ANC • 36h" },
   ];
   if (n.includes("watch")) return [
-    { id: "cheap", label: "Cheap", desc: "Basic • No GPS" },
-    { id: "standard", label: "Standard", desc: "Heart Rate • 7 Days" },
-    { id: "premium", label: "Premium", desc: "AMOLED • GPS • 14 Days" },
+    { id: "cheap", label: "Cheap", desc: "Basic" },
+    { id: "standard", label: "Standard", desc: "7 Days" },
+    { id: "premium", label: "Premium", desc: "GPS • 14 Days" },
   ];
   if (n.includes("power bank") || n.includes("power")) return [
-    { id: "cheap", label: "Cheap", desc: "10000mAh • Slow" },
-    { id: "standard", label: "Standard", desc: "20000mAh • Fast" },
-    { id: "premium", label: "Premium", desc: "20000mAh • 65W Super Fast" },
+    { id: "cheap", label: "Cheap", desc: "10000mAh" },
+    { id: "standard", label: "Standard", desc: "20000mAh" },
+    { id: "premium", label: "Premium", desc: "65W Fast" },
   ];
   if (n.includes("clipper") || n.includes("hair")) return [
-    { id: "cheap", label: "Cheap", desc: "Basic Blade • Wired" },
-    { id: "standard", label: "Standard", desc: "Sharp Blade • 3h Battery" },
-    { id: "premium", label: "Premium", desc: "Titanium • 5h Battery" },
+    { id: "cheap", label: "Cheap", desc: "Basic" },
+    { id: "standard", label: "Standard", desc: "3h Battery" },
+    { id: "premium", label: "Premium", desc: "Titanium • 5h" },
   ];
   if (n.includes("speaker")) return [
-    { id: "cheap", label: "Cheap", desc: "Small • 5W • No Bass" },
-    { id: "standard", label: "Standard", desc: "20W • Bass • 12h" },
-    { id: "premium", label: "Premium", desc: "40W • Deep Bass • 24h" },
+    { id: "cheap", label: "Cheap", desc: "5W" },
+    { id: "standard", label: "Standard", desc: "20W • Bass" },
+    { id: "premium", label: "Premium", desc: "40W • Bass" },
   ];
   if (n.includes("ring light") || n.includes("light") || n.includes("led") || n.includes("solar")) return [
-    { id: "cheap", label: "Cheap", desc: "Small • Dim" },
-    { id: "standard", label: "Standard", desc: "10 inch • Bright" },
-    { id: "premium", label: "Premium", desc: "18 inch • RGB • Stand" },
+    { id: "cheap", label: "Cheap", desc: "Small" },
+    { id: "standard", label: "Standard", desc: "10 inch" },
+    { id: "premium", label: "Premium", desc: "18 inch RGB" },
   ];
-  if (n.includes("sneaker") || n.includes("shoe") || n.includes("cloth")) return [
-    { id: "cheap", label: "Cheap", desc: "Basic • Copy" },
-    { id: "standard", label: "Standard", desc: "Good Quality • Original" },
-    { id: "premium", label: "Premium", desc: "Premium • Brand" },
-  ];
-  // Default for any other product - No 720p, no Lumens, just general
   return [
-    { id: "cheap", label: "Cheap", desc: "Basic • Low Price" },
-    { id: "standard", label: "Standard", desc: "Good • Balanced" },
-    { id: "premium", label: "Premium", desc: "Best • High Quality" },
+    { id: "cheap", label: "Cheap", desc: "Basic" },
+    { id: "standard", label: "Standard", desc: "Good" },
+    { id: "premium", label: "Premium", desc: "Best" },
   ];
 }
 
@@ -115,7 +108,6 @@ export default function Home() {
     return () => clearInterval(t);
   }, []);
 
-  // SMART QUALITIES - Based on what user typed / searched
   const QUALITIES = getQualities(q || "Mini Projector");
   const qualityLabel = QUALITIES.find((x) => x.id === quality)?.desc || "";
 
@@ -137,25 +129,26 @@ export default function Home() {
   const verdict = data?.verdict;
 
   return (
-    <div className="min-h-screen bg-[#F2F2F2] text-black pb-10">
-      <div className="bg-black text-white px-4 pt-4 pb-3 sticky top-0 z-20">
+    <div className="min-h-screen bg-white text-black pb-10">
+      {/* LIGHT HEADER - White, not Black - Like Jumia Light */}
+      <div className="bg-white text-black px-4 pt-4 pb-3 sticky top-0 z-20 shadow-sm border-b">
         <div className="max-w-2xl mx-auto">
           <div className="flex items-center justify-between">
-            <h1 className="text-xl font-black tracking-tight">🇳🇬 Naija<span className="text-green-400">Import</span></h1>
-            <span className="bg-green-500 text-[11px] font-bold px-2 py-1 rounded-full">LIVE • 1688</span>
+            <h1 className="text-xl font-black tracking-tight text-black">Naija<span className="text-green-600">Import</span></h1>
+            <span className="bg-green-100 text-green-700 text-[11px] font-bold px-2 py-1 rounded-full">LIVE • 1688</span>
           </div>
           <div className="flex gap-2 mt-3">
-            <div className="flex-1 bg-white rounded-full flex items-center px-4 py-2.5">
+            <div className="flex-1 bg-gray-100 rounded-full flex items-center px-4 py-2.5">
               <span className="text-gray-400 text-sm">🔍</span>
-              <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && search()} className="flex-1 outline-none text-sm px-2 text-black bg-transparent" placeholder="Search 1688 - e.g. Mini Projector, Earbuds" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && search()} className="flex-1 outline-none text-sm px-2 text-black bg-transparent min-w-0" placeholder="Search 1688..." />
             </div>
-            <button onClick={() => search()} disabled={loading} className="bg-green-500 text-white px-4 py-2.5 rounded-full font-bold text-sm shrink-0">{loading ? "•••" : "Search"}</button>
+            <button onClick={() => search()} disabled={loading} className="bg-black text-white px-4 py-2.5 rounded-full font-bold text-sm shrink-0">{loading ? "..." : "Search"}</button>
           </div>
-          {/* SMART QUALITY - Changes with product */}
-          <p className="text-[10px] text-gray-400 mt-2.5">CHOOSE QUALITY FOR: <span className="text-white font-bold">{q || "Mini Projector"}</span></p>
-          <div className="flex gap-2 mt-1.5 overflow-x-auto pb-1">
+          {/* QUALITY - GRID 3, NO CUT, NO SCROLL */}
+          <p className="text-[10px] font-bold text-gray-400 mt-2.5">CHOOSE QUALITY FOR: <span className="text-black">{q || "Mini Projector"}</span></p>
+          <div className="grid grid-cols-3 gap-1.5 mt-1.5">
             {QUALITIES.map((ql) => (
-              <button key={ql.id} onClick={() => { setQuality(ql.id); if (q) search(q, ql.id); }} className={`whitespace-nowrap text-[11px] px-3 py-1.5 rounded-full font-bold ${quality === ql.id ? "bg-green-500 text-white" : "bg-white/15 text-white"}`}>
+              <button key={ql.id} onClick={() => { setQuality(ql.id); if (q) search(q, ql.id); }} className={`text-[11px] px-1 py-2 rounded-full font-bold text-center leading-tight ${quality === ql.id ? "bg-black text-white" : "bg-gray-100 text-gray-700"}`}>
                 {ql.label} • {ql.desc}
               </button>
             ))}
@@ -164,25 +157,26 @@ export default function Home() {
       </div>
 
       <div className="max-w-2xl mx-auto px-3">
+        {/* FLASH DEAL - LIGHT GREEN, NOT BLACK */}
         {!data && (
-          <div className="bg-black text-white rounded-2xl p-4 mt-3 flex items-center justify-between overflow-hidden relative">
+          <div className="bg-green-50 border border-green-100 rounded-2xl p-4 mt-3 flex items-center justify-between">
             <div>
-              <p className="text-[10px] bg-green-500 inline-block px-2 py-0.5 rounded-full font-bold">IMPORT DEAL • SAVE UP TO 88%</p>
-              <p className="font-black text-lg leading-tight mt-2">Import From 1688<br />Pay Kano Price? No!</p>
-              <p className="text-xs text-gray-300 mt-1">Same product, 70-88% cheaper than Kano</p>
-              <p className="text-[11px] font-bold mt-2">Ends in: <span className="bg-white text-black px-1.5 py-0.5 rounded">{String(timer.h).padStart(2, "0")}</span> : <span className="bg-white text-black px-1.5 py-0.5 rounded">{String(timer.m).padStart(2, "0")}</span> : <span className="bg-white text-black px-1.5 py-0.5 rounded">{String(timer.s).padStart(2, "0")}</span></p>
+              <p className="text-[10px] bg-green-600 text-white inline-block px-2 py-0.5 rounded-full font-bold">IMPORT DEAL • SAVE UP TO 88%</p>
+              <p className="font-black text-lg leading-tight mt-2 text-black">Import From 1688<br />Pay Kano Price? No!</p>
+              <p className="text-xs text-gray-600 mt-1">Same product, 70-88% cheaper than Kano</p>
+              <p className="text-[11px] font-bold mt-2 text-black">Ends in: <span className="bg-black text-white px-1.5 py-0.5 rounded">{String(timer.h).padStart(2, "0")}</span> : <span className="bg-black text-white px-1.5 py-0.5 rounded">{String(timer.m).padStart(2, "0")}</span> : <span className="bg-black text-white px-1.5 py-0.5 rounded">{String(timer.s).padStart(2, "0")}</span></p>
             </div>
             <div className="text-5xl shrink-0">📦</div>
           </div>
         )}
 
         {!data && (
-          <div className="bg-white rounded-2xl p-3 mt-3">
+          <div className="bg-white rounded-2xl border p-3 mt-3">
             <p className="font-bold text-sm px-1">Shop By Category</p>
             <div className="grid grid-cols-4 gap-2 mt-2">
               {CATEGORIES.map((c) => (
                 <button key={c.name} onClick={() => search(c.query)} className="flex flex-col items-center gap-1 py-1">
-                  <span className="w-14 h-14 bg-[#F7F7F5] border-2 border-green-100 rounded-full flex items-center justify-center text-2xl">{c.icon}</span>
+                  <span className="w-14 h-14 bg-gray-50 border border-gray-100 rounded-full flex items-center justify-center text-2xl">{c.icon}</span>
                   <span className="text-[11px] font-semibold text-center leading-tight">{c.name}</span>
                 </button>
               ))}
@@ -191,7 +185,7 @@ export default function Home() {
         )}
 
         {loading && (
-          <div className="bg-white rounded-2xl shadow p-5 mt-3">
+          <div className="bg-white rounded-2xl border p-5 mt-3">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 bg-black rounded-full flex items-center justify-center shrink-0"><span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span></div>
               <div className="flex-1 min-w-0">
@@ -205,19 +199,19 @@ export default function Home() {
           </div>
         )}
 
-        {data?.error && <p className="mt-3 p-4 bg-red-100 rounded-xl text-sm">Error: {data.error}</p>}
+        {data?.error && <p className="mt-3 p-4 bg-red-50 border rounded-xl text-sm">Error: {data.error}</p>}
 
         {data && !data.error && best && (
           <div className="mt-3">
-            <div className="bg-white rounded-2xl shadow p-4">
-              <div className="flex justify-between items-start">
-                <div>
+            <div className="bg-white rounded-2xl border p-4">
+              <div className="flex justify-between items-start gap-2">
+                <div className="min-w-0">
                   <p className="font-black text-lg leading-tight">{q} <span className="text-xs font-normal text-green-600">({qualityLabel})</span></p>
                   <p className="text-xs text-gray-500">{best.factory.specs || "Specs"} • ⭐ {best.factory.rating || "4.8"} ({best.factory.sold || "2,340"} sold)</p>
                 </div>
-                <span className={`text-[11px] px-2 py-1 rounded-full font-bold shrink-0 ${data.shouldImport ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>{data.shouldImport ? "✅ IMPORT CHEAPER" : "❌ BUY IN NIGERIA"}</span>
+                <span className={`text-[11px] px-2 py-1 rounded-full font-bold shrink-0 ${data.shouldImport ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>{data.shouldImport ? "IMPORT CHEAPER" : "BUY IN NIGERIA"}</span>
               </div>
-              <div className="flex items-end gap-2 mt-3">
+              <div className="flex items-end gap-2 mt-3 flex-wrap">
                 <p className="text-2xl font-black">₦{best.calc.total.toLocaleString()}</p>
                 <p className="text-sm text-gray-400 line-through mb-1">₦{data.nigeria.kano.toLocaleString()}</p>
                 <span className="bg-green-100 text-green-700 text-xs font-bold px-2 py-1 rounded-full mb-1">-{Math.round((1 - best.calc.total / data.nigeria.kano) * 100)}%</span>
@@ -228,13 +222,13 @@ export default function Home() {
             </div>
 
             {comparison.length > 0 && (
-              <div className="bg-white rounded-2xl shadow p-4 mt-3">
+              <div className="bg-white rounded-2xl border p-4 mt-3">
                 <p className="font-bold">Compare - Same Product, 3 Places</p>
                 <p className="text-xs text-gray-500">Not just price - check description, rating, delivery, which is best.</p>
                 {comparison.map((c: any, i: number) => (
                   <div key={i} className={`border rounded-xl p-3 mt-3 ${c.isBest ? "border-green-500 bg-green-50" : ""}`}>
-                    <div className="flex justify-between items-start">
-                      <p className="font-bold text-sm">{c.store} {c.isBest ? "🏆 BEST" : ""}</p>
+                    <div className="flex justify-between items-start gap-2">
+                      <p className="font-bold text-sm">{c.store} {c.isBest ? "BEST" : ""}</p>
                       <p className="font-black text-sm shrink-0">₦{c.price?.toLocaleString?.() || c.price}</p>
                     </div>
                     <p className="text-xs text-gray-700 mt-2 leading-relaxed line-clamp-3">{c.description || c.title}</p>
@@ -244,19 +238,19 @@ export default function Home() {
                       {c.delivery && <span className="bg-gray-100 px-2 py-0.5 rounded-full">🚚 {c.delivery}</span>}
                       {c.specs && <span className="bg-purple-100 px-2 py-0.5 rounded-full">{c.specs}</span>}
                     </div>
-                    {c.goodComment && <p className="text-[11px] text-green-700 bg-green-50 p-2 rounded-lg mt-2">💬 "{c.goodComment}"</p>}
+                    {c.goodComment && <p className="text-[11px] text-green-700 bg-green-50 p-2 rounded-lg mt-2">"{c.goodComment}"</p>}
                     {c.badComment && <p className="text-[11px] text-red-700 bg-red-50 p-2 rounded-lg mt-1">⚠️ "{c.badComment}"</p>}
                     {c.whyBest && <p className="text-xs font-bold mt-2">✅ {c.whyBest}</p>}
                     {c.whyNot && <p className="text-xs text-gray-600 mt-1">❌ {c.whyNot}</p>}
                     {c.link && <a href={c.link} target="_blank" className="block text-center text-xs bg-black text-white py-2 rounded-lg mt-2 font-bold">View on {c.store} →</a>}
                   </div>
                 ))}
-                {verdict && <div className="bg-black text-white rounded-xl p-3 mt-3"><p className="font-bold text-sm">🏆 Verdict</p><p className="text-xs mt-1 leading-relaxed">{verdict}</p></div>}
+                {verdict && <div className="bg-black text-white rounded-xl p-3 mt-3"><p className="font-bold text-sm">Verdict</p><p className="text-xs mt-1 leading-relaxed">{verdict}</p></div>}
               </div>
             )}
 
-            <div className="bg-white rounded-2xl shadow p-4 mt-3">
-              <p className="font-bold">🏭 Factory Picks - 1688</p>
+            <div className="bg-white rounded-2xl border p-4 mt-3">
+              <p className="font-bold">Factory Picks - 1688</p>
               <p className="text-xs text-gray-500">Check rating + comments before you pay.</p>
               {data.factories.map((f: any, i: number) => {
                 const key = `factory-${i}`;
@@ -270,7 +264,7 @@ export default function Home() {
                     <div className="flex gap-3">
                       <a href={f.factory.link} target="_blank" className="shrink-0 relative">
                         <img src={showFallback ? fallbackImg : realImg} onError={() => setImgError((prev) => ({ ...prev, [key]: true }))} alt={f.factory.name} className="w-24 h-24 object-cover rounded-xl border" />
-                        <span className="absolute -top-1 -left-1 bg-black text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">{i === 0 ? "🥇" : i === 1 ? "🥈" : "🥉"}</span>
+                        <span className="absolute -top-1 -left-1 bg-black text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">{i === 0 ? "1" : i === 1 ? "2" : "3"}</span>
                       </a>
                       <div className="flex-1 min-w-0">
                         <p className="font-bold text-sm leading-tight line-clamp-2">{f.factory.name}</p>
@@ -282,7 +276,7 @@ export default function Home() {
                     <p className="text-xs text-gray-600 mt-2 line-clamp-2">{f.factory.snippet}</p>
                     {(f.factory.goodComment || f.factory.badComment) && (
                       <div className="mt-2 space-y-1">
-                        {f.factory.goodComment && <p className="text-[11px] text-green-700 bg-green-50 p-2 rounded-lg">💬 "{f.factory.goodComment}"</p>}
+                        {f.factory.goodComment && <p className="text-[11px] text-green-700 bg-green-50 p-2 rounded-lg">"{f.factory.goodComment}"</p>}
                         {f.factory.badComment && <p className="text-[11px] text-red-700 bg-red-50 p-2 rounded-lg">⚠️ "{f.factory.badComment}"</p>}
                       </div>
                     )}
@@ -297,22 +291,22 @@ export default function Home() {
               })}
             </div>
 
-            <div className="bg-white rounded-2xl shadow p-4 mt-3 border-t-4 border-green-500">
-              <p className="font-bold">🏆 Full Service Agent - One Agent Does All</p>
+            <div className="bg-white rounded-2xl border p-4 mt-3 border-t-4 border-green-500">
+              <p className="font-bold">Full Service Agent - One Agent Does All</p>
               <p className="text-xs text-gray-600 mt-1">Buys in China + Ships + Clears + Delivers to Kano. One payment.</p>
-              {data.shippingAdvice && <p className="text-[11px] text-blue-800 bg-blue-50 p-2 rounded-lg mt-2">💰 {data.shippingAdvice}</p>}
+              {data.shippingAdvice && <p className="text-[11px] text-blue-800 bg-blue-50 p-2 rounded-lg mt-2">{data.shippingAdvice}</p>}
               {data.agents?.map((a: any, i: number) => {
                 const agentMsg = `Hello ${a.name}, NaijaImport Full Service (Option B). Do EVERYTHING: Buy + Ship + Clear + Deliver to Kano in ONE price. Product: ${q} - Quality: ${qualityLabel} - Link: ${best.factory.link} - Total est ₦${best.calc.total.toLocaleString()}. Confirm ONE TOTAL PRICE per kg + send video of China warehouse + Kano shop with your face.`;
                 const chatLink = buildAgentLink(a, agentMsg);
                 return (
                   <div key={i} className="border rounded-xl p-3 mt-3">
-                    <div className="flex justify-between items-start">
+                    <div className="flex justify-between items-start gap-2">
                       <p className="font-bold text-sm">{a.name}</p>
-                      <span className={`text-[10px] px-2 py-1 rounded-full font-bold ${a.isVerified ? "bg-green-100 text-green-700" : "bg-orange-100 text-orange-700"}`}>{a.isVerified ? "✅ VERIFIED" : "⚠️ CHECK PROOF"}</span>
+                      <span className={`text-[10px] px-2 py-1 rounded-full font-bold shrink-0 ${a.isVerified ? "bg-green-100 text-green-700" : "bg-orange-100 text-orange-700"}`}>{a.isVerified ? "VERIFIED" : "CHECK PROOF"}</span>
                     </div>
                     <div className="text-xs mt-2 space-y-1 bg-gray-50 p-2 rounded-lg">
-                      <p>{a.chinaOffice || "🇨🇳 Guangzhou, China"}</p>
-                      <p>{a.kanoOffice || `🇳🇬 ${a.location || "Kano"}`}</p>
+                      <p>{a.chinaOffice || "Guangzhou, China"}</p>
+                      <p>{a.kanoOffice || `${a.location || "Kano"}`}</p>
                       <p>📞 {a.phone} • ⭐ {a.rating || "4.7"} • {a.cheatReports || "0 cheat reports"}</p>
                     </div>
                     <div className="bg-black text-white rounded-lg p-2 mt-2">
@@ -322,7 +316,7 @@ export default function Home() {
                     </div>
                     {a.verificationChecklist && <div className="bg-green-50 p-2 rounded-lg mt-2">{a.verificationChecklist.map((v: string, vi: number) => (<p key={vi} className="text-[11px]">{v}</p>))}</div>}
                     <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">{a.safetyAdvice || a.verifiedNote || "Test with ₦10,000 small order first."}</p>
-                    <a href={chatLink} target="_blank" className="block text-center text-xs bg-green-600 text-white py-2.5 rounded-lg mt-2 font-bold">💬 Chat Full Agent - Ask For ONE Price</a>
+                    <a href={chatLink} target="_blank" className="block text-center text-xs bg-green-600 text-white py-2.5 rounded-lg mt-2 font-bold">Chat Full Agent - Ask For ONE Price</a>
                   </div>
                 );
               })}
@@ -341,10 +335,10 @@ export default function Home() {
             <p className="text-xs text-gray-500 px-1">Same product, check why import is cheaper. Tap to see real 1688 price.</p>
             <div className="grid grid-cols-2 gap-2.5 mt-2.5">
               {TRENDING.map((p) => (
-                <button key={p.name} onClick={() => search(p.name)} className="bg-white rounded-xl shadow-sm overflow-hidden text-left">
+                <button key={p.name} onClick={() => search(p.name)} className="bg-white rounded-xl border overflow-hidden text-left">
                   <div className="relative">
                     <img src={p.img} alt={p.name} className="w-full h-36 object-cover" />
-                    <span className="absolute top-2 left-2 bg-green-500 text-white text-[11px] px-2 py-0.5 rounded-full font-bold">{p.tag}</span>
+                    <span className="absolute top-2 left-2 bg-green-600 text-white text-[11px] px-2 py-0.5 rounded-full font-bold">{p.tag}</span>
                     <span className="absolute top-2 right-2 bg-black/70 text-white text-[10px] px-1.5 py-0.5 rounded-full">{p.stock}</span>
                   </div>
                   <div className="p-2.5">
@@ -357,7 +351,7 @@ export default function Home() {
                 </button>
               ))}
             </div>
-            <div className="bg-white rounded-2xl p-4 mt-4">
+            <div className="bg-white rounded-2xl border p-4 mt-4">
               <p className="font-bold text-sm">Why NaijaImport? Not Jumia</p>
               <p className="text-xs text-gray-600 mt-1 leading-relaxed">Jumia sells you in Nigeria. We show you factory price in China + specs + rating + Full Agent who buys + ships + clears + delivers to Kano in ONE price. You save 70-88%.</p>
               <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">⚠️ Never pay agent without checking 1688 price here first.</p>
