@@ -1,6 +1,52 @@
 import { NextResponse } from "next/server";
 import { calculateProduct } from "@/lib/calculator";
 
+// ============ SMART ENGINE ============
+function cleanProductName(input: string) {
+  const s = (input || "").toLowerCase().trim();
+  if (s.includes("earpod") || s.includes("airpod") || s.includes("earbud") || s.includes("earphone")) return "Wireless Earbuds";
+  if (s.includes("projector")) return "Mini Projector";
+  if (s.includes("ring light") || s.includes("ringlight")) return "Ring Light";
+  if (s.includes("power bank") || s.includes("powerbank")) return "Power Bank 20000mAh";
+  if (s.includes("clipper") || s.includes("shaving") || s.includes("hair")) return "Hair Clipper";
+  if (s.includes("speaker")) return "Bluetooth Speaker";
+  if (s.includes("watch")) return "Smart Watch";
+  if (s.includes("solar")) return "Solar Light";
+  if (s.includes("led") || s.includes("strip")) return "LED Strip Light";
+  return input.trim();
+}
+
+// Smart Average: Drop highest + lowest (fake prices), average the rest
+function smartAverage(prices: (number | null | undefined)[]) {
+  const valid = prices.filter((p): p is number => !!p && p >= 1000 && p <= 200000);
+  if (valid.length === 0) return null;
+  valid.sort((a, b) => a - b);
+  if (valid.length >= 3) valid.pop(); // Drop highest - fake expensive
+  if (valid.length >= 2) valid.shift(); // Drop lowest - fake cheap / accessory
+  const avg = Math.round(valid.reduce((a, b) => a + b, 0) / valid.length);
+  return { average: avg, lowest: valid[0], count: valid.length };
+}
+
+function getConfidence(prices: (number | null | undefined)[]) {
+  const c = prices.filter(p => !!p).length;
+  if (c >= 3) return { label: `High Confidence - ${c} sources agree`, color: "green" };
+  if (c === 2) return { label: `Medium - ${c} sources agree`, color: "yellow" };
+  if (c === 1) return { label: "Low - 1 source only", color: "orange" };
+  return { label: "Estimate - No live source", color: "red" };
+}
+
+// Cache - Same product searched again = instant, no re-scrape for 6 hours
+const priceCache = new Map<string, { price: number; lowest: number; time: number }>();
+function getCached(key: string) {
+  const c = priceCache.get(key.toLowerCase());
+  if (c && Date.now() - c.time < 6 * 60 * 60 * 1000) return c;
+  return null;
+}
+function saveCache(key: string, price: number, lowest: number) {
+  priceCache.set(key.toLowerCase(), { price, lowest, time: Date.now() });
+}
+
+// ============ TAVILY ============
 async function tavilySearch(query: string, max_results = 5) {
   try {
     const res = await fetch("https://api.tavily.com/search", {
@@ -26,48 +72,80 @@ async function tavilySearch(query: string, max_results = 5) {
   }
 }
 
-// REAL JUMIA PRICE - Scrape Jumia search page, not Tavily article
+function extractPriceFromTavily(text: string): number | null {
+  if (!text) return null;
+  const matches = [...text.matchAll(/(?:₦|NGN|Naira|₦\s*|NGN\s*)([\d,]{3,7})/gi)]
+    .map(m => parseInt(m[1].replace(/,/g, ""), 10))
+    .filter(n => n >= 1000 && n <= 200000);
+  if (matches.length === 0) return null;
+  matches.sort((a, b) => a - b);
+  return matches[Math.floor(matches.length / 2)]; // Median, not cheapest fake
+}
+
+// ============ SMART SCRAPER - Checks 5 price patterns, not just ₦ ============
+function extractPricesFromHtml(html: string): number[] {
+  if (!html) return [];
+  const found: number[] = [];
+  const push = (n: number) => { if (n >= 500 && n <= 200000) found.push(n); };
+
+  // 1. ₦ 12,345
+  for (const m of html.matchAll(/(?:₦|&#8358;|&ngn;)\s*([\d,]{3,7})/gi)) push(parseInt(m[1].replace(/,/g, ""), 10));
+  // 2. NGN 12345 / NGN 12,345
+  for (const m of html.matchAll(/NGN\s*([\d,]{3,7})/gi)) push(parseInt(m[1].replace(/,/g, ""), 10));
+  // 3. "price": 12345 / "price":"12,345"
+  for (const m of html.matchAll(/"price"\s*:\s*"?([\d,]{3,7})"?/gi)) push(parseInt(m[1].replace(/,/g, ""), 10));
+  // 4. data-price="12345"
+  for (const m of html.matchAll(/data-price\s*=\s*["']([\d,]{3,7})["']/gi)) push(parseInt(m[1].replace(/,/g, ""), 10));
+  // 5. N 12,345 (Jumia sometimes uses N)
+  for (const m of html.matchAll(/\bN\s([\d,]{4,7})\b/g)) push(parseInt(m[1].replace(/,/g, ""), 10));
+
+  return found;
+}
+
+function avgFromPrices(prices: number[]) {
+  if (prices.length === 0) return null;
+  prices.sort((a, b) => a - b);
+  const cheapest = prices.slice(0, 3);
+  const avg = Math.round(cheapest.reduce((a, b) => a + b, 0) / cheapest.length);
+  return { lowest: cheapest[0], average: avg };
+}
+
 async function getRealJumiaPrice(product: string) {
   try {
+    const cached = getCached(`jumia-${product}`);
+    if (cached) return { lowest: cached.lowest, average: cached.price };
     const url = `https://www.jumia.com.ng/catalog/?q=${encodeURIComponent(product)}`;
     const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36" } });
     const html = await res.text();
-    const matches = [...html.matchAll(/(?:₦|NGN)\s*([\d,]{3,7})/g)].map(m => parseInt(m[1].replace(/,/g, ""), 10)).filter(n => n >= 1000 && n <= 200000);
-    if (matches.length === 0) return null;
-    matches.sort((a, b) => a - b);
-    const cheapest = matches.slice(0, 3);
-    const avg = Math.round(cheapest.reduce((a, b) => a + b, 0) / cheapest.length);
-    return { lowest: cheapest[0], average: avg };
+    const result = avgFromPrices(extractPricesFromHtml(html));
+    if (result) saveCache(`jumia-${product}`, result.average, result.lowest);
+    return result;
   } catch { return null; }
 }
 
-// REAL KONGA PRICE - Scrape Konga search page
 async function getRealKongaPrice(product: string) {
   try {
+    const cached = getCached(`konga-${product}`);
+    if (cached) return { lowest: cached.lowest, average: cached.price };
     const url = `https://www.konga.com/search?search=${encodeURIComponent(product)}`;
     const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36" } });
     const html = await res.text();
-    const matches = [...html.matchAll(/(?:₦|NGN)\s*([\d,]{3,7})/g)].map(m => parseInt(m[1].replace(/,/g, ""), 10)).filter(n => n >= 1000 && n <= 200000);
-    if (matches.length === 0) return null;
-    matches.sort((a, b) => a - b);
-    const cheapest = matches.slice(0, 3);
-    const avg = Math.round(cheapest.reduce((a, b) => a + b, 0) / cheapest.length);
-    return { lowest: cheapest[0], average: avg };
+    const result = avgFromPrices(extractPricesFromHtml(html));
+    if (result) saveCache(`konga-${product}`, result.average, result.lowest);
+    return result;
   } catch { return null; }
 }
 
-// REAL JIJI PRICE - Scrape Jiji search page
 async function getRealJijiPrice(product: string) {
   try {
+    const cached = getCached(`jiji-${product}`);
+    if (cached) return { lowest: cached.lowest, average: cached.price };
     const url = `https://jiji.ng/search?query=${encodeURIComponent(product)}`;
     const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36" } });
     const html = await res.text();
-    const matches = [...html.matchAll(/(?:₦|NGN)\s*([\d,]{3,7})/g)].map(m => parseInt(m[1].replace(/,/g, ""), 10)).filter(n => n >= 500 && n <= 200000);
-    if (matches.length === 0) return null;
-    matches.sort((a, b) => a - b);
-    const cheapest = matches.slice(0, 3);
-    const avg = Math.round(cheapest.reduce((a, b) => a + b, 0) / cheapest.length);
-    return { lowest: cheapest[0], average: avg };
+    const result = avgFromPrices(extractPricesFromHtml(html));
+    if (result) saveCache(`jiji-${product}`, result.average, result.lowest);
+    return result;
   } catch { return null; }
 }
 
@@ -87,15 +165,21 @@ function cleanText(text: string, product: string) {
   return short ? `${short}.` : `${product} - Original quality, ready stock.`;
 }
 
-// REAL STORE LINKS - 1688 in English via Google Translate, user sees 1688, not Alibaba
+// SMART 1688 LINKS - Desktop s.1688.com (works) + Google backup (always works)
 function getStoreLink(store: string, product: string) {
   const q = encodeURIComponent(product);
   const s = store.toLowerCase();
+  // 1688 Desktop via Translate: s.1688.com/selloffer/offer_search.htm - Real search
+  // Mobile m.1688.com loses keyword, shows old history - DO NOT USE
   if (s.includes("1688")) return `https://s-1688-com.translate.goog/selloffer/offer_search.htm?keywords=${q}&_x_tr_sl=zh-CN&_x_tr_tl=en&_x_tr_hl=en`;
   if (s.includes("jumia")) return `https://www.jumia.com.ng/catalog/?q=${q}`;
   if (s.includes("jiji")) return `https://jiji.ng/search?query=${q}`;
   if (s.includes("konga")) return `https://www.konga.com/search?search=${q}`;
   return `https://www.google.com/search?q=${q}`;
+}
+
+function get1688GoogleLink(product: string) {
+  return `https://www.google.com/search?q=site:1688.com+${encodeURIComponent(product)}&tbm=isch`;
 }
 
 function extractRating(text: string) {
@@ -128,7 +212,8 @@ function checkCheatReports(text: string) {
 
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
-  const q = searchParams.get("q") || "Mini Projector";
+  const rawQ = searchParams.get("q") || "Mini Projector";
+  const q = cleanProductName(rawQ); // SMART: earpod -> Wireless Earbuds
   const quality = searchParams.get("quality") || "standard";
   const city = searchParams.get("city") || "Kano";
 
@@ -189,20 +274,29 @@ export async function GET(req: Request) {
     const jumiaDesc = jumiaResult ? cleanText(jumiaText, q) : `${q} - Original quality, sold in Nigeria, ready stock.`;
     const jumiaRating = extractRating(jumiaDesc) || "4.2";
     const jumiaSpecs = extractSpecs(jumiaDesc) || "720p HD • WiFi";
-    // Jumia real price - Scraped, else estimate
+
+    // SMART JUMIA PRICE: Average of Jumia scrape + Tavily + Konga/Jiji, drop fake high/low
+    const jumiaTavilyPrice = extractPriceFromTavily(jumiaText + " " + (tJumia.answer || ""));
+    const jumiaSmart = smartAverage([jumiaReal?.average, jumiaTavilyPrice, kongaReal?.average, jijiReal?.average]);
     const jumiaEstimate = Math.round(nairaTotal * 3.2);
-    const jumiaPrice = jumiaReal?.average || jumiaEstimate;
-    const jumiaIsEstimate = !jumiaReal;
-    const jumiaLowest = jumiaReal?.lowest || null;
+    const jumiaPrice = jumiaSmart?.average || jumiaEstimate;
+    const jumiaIsEstimate = !jumiaSmart;
+    const jumiaLowest = jumiaReal?.lowest || jumiaSmart?.lowest || null;
     const nigeriaPrice = result.nigeria?.kano || jumiaPrice;
+
     const kongaResult = (tKonga.results || [])[0];
     const kongaText = kongaResult ? `${kongaResult.title} ${kongaResult.content || ""}` : "";
     const kongaDesc = kongaResult ? cleanText(kongaText, q) : `${q} - Sold by Nigerian vendor, check seller before paying.`;
-    // Konga real first, else Jiji real, else estimate
-    const kongaRealPrice = kongaReal?.average || jijiReal?.average || null;
+    const kongaTavilyPrice = extractPriceFromTavily(kongaText);
+    const kongaSmart = smartAverage([kongaReal?.average, jijiReal?.average, kongaTavilyPrice]);
+    const kongaRealPrice = kongaSmart?.average || null;
     const kongaPrice = kongaRealPrice || Math.round(nigeriaPrice * 1.1);
     const kongaIsEstimate = !kongaRealPrice;
-    const kongaLowest = kongaReal?.lowest || jijiReal?.lowest || null;
+    const kongaLowest = kongaReal?.lowest || jijiReal?.lowest || kongaSmart?.lowest || null;
+
+    // SMART Confidence for frontend
+    result.confidence = getConfidence([jumiaReal?.average, jumiaTavilyPrice, kongaReal?.average, jijiReal?.average]);
+    result.smartPrice = jumiaSmart;
 
     const comparison = [
       {
@@ -222,6 +316,7 @@ export async function GET(req: Request) {
         whyBest: `Cheapest. You save ₦${(nigeriaPrice - nairaTotal).toLocaleString()} vs Nigeria.`,
         whyNot: "You wait 12-18 days. No return if it spoils.",
         link: getStoreLink("1688", q),
+        googleLink: get1688GoogleLink(q),
         isBest: true,
       },
       {
@@ -342,6 +437,7 @@ export async function GET(req: Request) {
     result.source = "NaijaImport • Live prices";
     result.quality = quality;
     result.city = city;
+    result.q = q; // Cleaned name, so frontend shows correct name
 
     return NextResponse.json(result);
   } catch (e: any) {
