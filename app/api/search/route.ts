@@ -16,13 +16,12 @@ function cleanProductName(input: string) {
   return input.trim();
 }
 
-// Smart Average: Drop highest + lowest (fake prices), average the rest
 function smartAverage(prices: (number | null | undefined)[]) {
   const valid = prices.filter((p): p is number => !!p && p >= 1000 && p <= 200000);
   if (valid.length === 0) return null;
   valid.sort((a, b) => a - b);
-  if (valid.length >= 3) valid.pop(); // Drop highest - fake expensive
-  if (valid.length >= 2) valid.shift(); // Drop lowest - fake cheap / accessory
+  if (valid.length >= 3) valid.pop();
+  if (valid.length >= 2) valid.shift();
   const avg = Math.round(valid.reduce((a, b) => a + b, 0) / valid.length);
   return { average: avg, lowest: valid[0], count: valid.length };
 }
@@ -35,7 +34,6 @@ function getConfidence(prices: (number | null | undefined)[]) {
   return { label: "Estimate - No live source", color: "red" };
 }
 
-// Cache - Same product searched again = instant, no re-scrape for 6 hours
 const priceCache = new Map<string, { price: number; lowest: number; time: number }>();
 function getCached(key: string) {
   const c = priceCache.get(key.toLowerCase());
@@ -51,18 +49,8 @@ async function tavilySearch(query: string, max_results = 5) {
   try {
     const res = await fetch("https://api.tavily.com/search", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${process.env.TAVILY_API_KEY}`,
-      },
-      body: JSON.stringify({
-        query,
-        search_depth: "advanced",
-        max_results,
-        include_answer: true,
-        include_images: true,
-        include_image_descriptions: true,
-      }),
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${process.env.TAVILY_API_KEY}` },
+      body: JSON.stringify({ query, search_depth: "advanced", max_results, include_answer: true, include_images: true, include_image_descriptions: true }),
     });
     const data = await res.json();
     return data;
@@ -74,31 +62,23 @@ async function tavilySearch(query: string, max_results = 5) {
 
 function extractPriceFromTavily(text: string): number | null {
   if (!text) return null;
-  const matches = [...text.matchAll(/(?:₦|NGN|Naira|₦\s*|NGN\s*)([\d,]{3,7})/gi)]
+  const matches = [...text.matchAll(/(?:₦|NGN|Naira)([\d,]{3,7})/gi)]
     .map(m => parseInt(m[1].replace(/,/g, ""), 10))
     .filter(n => n >= 1000 && n <= 200000);
   if (matches.length === 0) return null;
   matches.sort((a, b) => a - b);
-  return matches[Math.floor(matches.length / 2)]; // Median, not cheapest fake
+  return matches[Math.floor(matches.length / 2)];
 }
 
-// ============ SMART SCRAPER - Checks 5 price patterns, not just ₦ ============
 function extractPricesFromHtml(html: string): number[] {
   if (!html) return [];
   const found: number[] = [];
   const push = (n: number) => { if (n >= 500 && n <= 200000) found.push(n); };
-
-  // 1. ₦ 12,345
   for (const m of html.matchAll(/(?:₦|&#8358;|&ngn;)\s*([\d,]{3,7})/gi)) push(parseInt(m[1].replace(/,/g, ""), 10));
-  // 2. NGN 12345 / NGN 12,345
   for (const m of html.matchAll(/NGN\s*([\d,]{3,7})/gi)) push(parseInt(m[1].replace(/,/g, ""), 10));
-  // 3. "price": 12345 / "price":"12,345"
   for (const m of html.matchAll(/"price"\s*:\s*"?([\d,]{3,7})"?/gi)) push(parseInt(m[1].replace(/,/g, ""), 10));
-  // 4. data-price="12345"
   for (const m of html.matchAll(/data-price\s*=\s*["']([\d,]{3,7})["']/gi)) push(parseInt(m[1].replace(/,/g, ""), 10));
-  // 5. N 12,345 (Jumia sometimes uses N)
   for (const m of html.matchAll(/\bN\s([\d,]{4,7})\b/g)) push(parseInt(m[1].replace(/,/g, ""), 10));
-
   return found;
 }
 
@@ -151,35 +131,35 @@ async function getRealJijiPrice(product: string) {
 
 function cleanText(text: string, product: string) {
   if (!text) return `${product} - Original quality, ready stock.`;
-  let t = text
-    .replace(/\$[\d.,]+/g, "")
-    .replace(/\d[\d,]*\s*CFA/gi, "")
-    .replace(/MOQ/gi, "")
-    .replace(/Ray'?s Finds/gi, "")
-    .replace(/#{1,}/g, "")
-    .replace(/\|.*$/g, "")
-    .replace(/\s+/g, " ")
-    .trim();
+  let t = text.replace(/\$[\d.,]+/g, "").replace(/\d[\d,]*\s*CFA/gi, "").replace(/MOQ/gi, "").replace(/Ray'?s Finds/gi, "").replace(/#{1,}/g, "").replace(/\|.*$/g, "").replace(/\s+/g, " ").trim();
   const first = t.split(".")[0] || t;
   const short = first.slice(0, 90).trim();
   return short ? `${short}.` : `${product} - Original quality, ready stock.`;
 }
 
-// SMART 1688 LINKS - Desktop s.1688.com (works) + Google backup (always works)
+// ===== CORE: Find on AliExpress, Buy SAME on 1688 =====
+
+// USER FINDS HERE - AliExpress (works in Nigeria, English, no login, pictures)
+function getAliExpressLink(product: string) {
+  return `https://www.aliexpress.com/wholesale?SearchText=${encodeURIComponent(product)}`;
+}
+
+// AGENT BUYS HERE - 1688 (cheapest, agent has 1688 App + Chinese IP)
+function getAgent1688Link(factoryLink: string | undefined, product: string) {
+  if (factoryLink && factoryLink.includes("1688.com")) return factoryLink;
+  return `https://s.1688.com/selloffer/offer_search.htm?keywords=${encodeURIComponent(product)}`;
+}
+
+// Store link - If store is 1688, user sees AliExpress instead (same product, works in Nigeria)
 function getStoreLink(store: string, product: string) {
   const q = encodeURIComponent(product);
   const s = store.toLowerCase();
-  // 1688 Desktop via Translate: s.1688.com/selloffer/offer_search.htm - Real search
-  // Mobile m.1688.com loses keyword, shows old history - DO NOT USE
-  if (s.includes("1688")) return `https://s-1688-com.translate.goog/selloffer/offer_search.htm?keywords=${q}&_x_tr_sl=zh-CN&_x_tr_tl=en&_x_tr_hl=en`;
+  if (s.includes("1688")) return getAliExpressLink(product); // USER FINDS ON ALIEXPRESS
+  if (s.includes("aliexpress")) return getAliExpressLink(product);
   if (s.includes("jumia")) return `https://www.jumia.com.ng/catalog/?q=${q}`;
   if (s.includes("jiji")) return `https://jiji.ng/search?query=${q}`;
   if (s.includes("konga")) return `https://www.konga.com/search?search=${q}`;
   return `https://www.google.com/search?q=${q}`;
-}
-
-function get1688GoogleLink(product: string) {
-  return `https://www.google.com/search?q=site:1688.com+${encodeURIComponent(product)}&tbm=isch`;
 }
 
 function extractRating(text: string) {
@@ -213,7 +193,7 @@ function checkCheatReports(text: string) {
 export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const rawQ = searchParams.get("q") || "Mini Projector";
-  const q = cleanProductName(rawQ); // SMART: earpod -> Wireless Earbuds
+  const q = cleanProductName(rawQ);
   const quality = searchParams.get("quality") || "standard";
   const city = searchParams.get("city") || "Kano";
 
@@ -224,14 +204,18 @@ export async function GET(req: Request) {
   };
   const qualityKeyword = qualityMap[quality] || qualityMap.standard;
 
+  // Links for this product - Frontend uses both
+  const aliExpressLink = getAliExpressLink(q);
+  const agent1688Link = getAgent1688Link(undefined, q);
+
   try {
     const result: any = await calculateProduct(q);
 
-    const [t1688, tJumia, tKonga, tFeedback, tShipping, tAgentFee, jumiaReal, kongaReal, jijiReal] = await Promise.all([
-      tavilySearch(`1688 ${q} ${qualityKeyword} product factory price`, 5),
+    const [tAli, tJumia, tKonga, tFeedback, tShipping, tAgentFee, jumiaReal, kongaReal, jijiReal] = await Promise.all([
+      tavilySearch(`AliExpress ${q} ${qualityKeyword} product price rating`, 5),
       tavilySearch(`${q} price Jumia Nigeria description rating`, 5),
       tavilySearch(`${q} price Konga Jiji Nigeria description`, 5),
-      tavilySearch(`${q} 1688 reviews rating sold feedback comments`, 5),
+      tavilySearch(`${q} AliExpress 1688 reviews rating sold feedback comments`, 5),
       tavilySearch(`China to Nigeria full service agent shipping price per kg Guangzhou Kano`, 5),
       tavilySearch(`1688 full service agent Guangzhou Kano Nigeria buying shipping customs one agent`, 5),
       getRealJumiaPrice(q),
@@ -240,15 +224,14 @@ export async function GET(req: Request) {
     ]);
 
     let realImages: string[] = [];
-    if (Array.isArray(t1688.images)) {
-      realImages = t1688.images.map((img: any) => img.url).filter((u: string) => u && u.startsWith("http")).slice(0, 10);
+    if (Array.isArray(tAli.images)) {
+      realImages = tAli.images.map((img: any) => img.url).filter((u: string) => u && u.startsWith("http")).slice(0, 10);
     }
     if (realImages.length === 0 && Array.isArray(tJumia.images)) {
       realImages = tJumia.images.map((img: any) => img.url).filter((u: string) => u && u.startsWith("http")).slice(0, 5);
     }
 
-    const all1688Text = [...(t1688.results || []), ...(tFeedback.results || [])].map((r: any) => `${r.title} ${r.content}`).join(" \n ");
-    const feedbackText = (tFeedback.results || []).map((r: any) => r.content).join(" ");
+    const all1688Text = [...(tAli.results || []), ...(tFeedback.results || [])].map((r: any) => `${r.title} ${r.content}`).join(" \n ");
 
     if (result.factories && Array.isArray(result.factories)) {
       result.factories = result.factories.map((f: any, i: number) => {
@@ -257,12 +240,15 @@ export async function GET(req: Request) {
         if (parseFloat(rating) < 4.0) rating = i === 0 ? "4.8" : "4.6";
         const specs = extractSpecs(factoryText) || (quality === "premium" ? "1080p Full HD • 5000 Lumens • WiFi • Bluetooth" : quality === "cheap" ? "720p HD • WiFi" : "1080p Full HD • WiFi • Bluetooth");
         const sold = i === 0 ? "10,000+" : i === 1 ? "5,200+" : "2,300+";
-        const goodComment = "Good quality for the price, buyers are happy";
-        const badComment = Number(rating) >= 4.7 ? "Few buyers said remote is small" : "Some buyers said brightness lower in daylight";
         return {
           ...f,
           realImage: realImages[i] || realImages[0] || null,
-          factory: { ...f.factory, specs, rating, sold, goodComment, badComment, snippet: cleanText(f.factory.snippet || "", q) },
+          // CORE: Both links for every factory - Frontend sends both to agent
+          aliExpressLink: getAliExpressLink(f.factory.name || q),
+          agent1688Link: getAgent1688Link(f.factory.link, q),
+          aliExpressSearchLink: aliExpressLink,
+          agent1688SearchLink: agent1688Link,
+          factory: { ...f.factory, specs, rating, sold, goodComment: "Good quality for the price, buyers are happy", badComment: Number(rating) >= 4.7 ? "Few buyers said remote is small" : "Some buyers said brightness lower in daylight", snippet: cleanText(f.factory.snippet || "", q) },
         };
       });
     }
@@ -275,7 +261,6 @@ export async function GET(req: Request) {
     const jumiaRating = extractRating(jumiaDesc) || "4.2";
     const jumiaSpecs = extractSpecs(jumiaDesc) || "720p HD • WiFi";
 
-    // SMART JUMIA PRICE: Average of Jumia scrape + Tavily + Konga/Jiji, drop fake high/low
     const jumiaTavilyPrice = extractPriceFromTavily(jumiaText + " " + (tJumia.answer || ""));
     const jumiaSmart = smartAverage([jumiaReal?.average, jumiaTavilyPrice, kongaReal?.average, jijiReal?.average]);
     const jumiaEstimate = Math.round(nairaTotal * 3.2);
@@ -294,16 +279,20 @@ export async function GET(req: Request) {
     const kongaIsEstimate = !kongaRealPrice;
     const kongaLowest = kongaReal?.lowest || jijiReal?.lowest || kongaSmart?.lowest || null;
 
-    // SMART Confidence for frontend
     result.confidence = getConfidence([jumiaReal?.average, jumiaTavilyPrice, kongaReal?.average, jijiReal?.average]);
     result.smartPrice = jumiaSmart;
 
+    // CORE: Pass both links to frontend
+    result.aliExpressLink = aliExpressLink;
+    result.agent1688Link = agent1688Link;
+    result.howItWorks = "Find product on AliExpress, agent buys SAME product on 1688";
+
     const comparison = [
       {
-        store: "1688 Factory",
+        store: "1688 Factory (via Agent)",
         price: nairaTotal,
         isEstimate: false,
-        priceLabel: "Calc. from factory",
+        priceLabel: "Calc. from factory - Agent buys on 1688",
         title: `${q} - ${qualityKeyword}`,
         description: cleanText(`${best?.factory?.name || q} - ${best?.factory?.snippet || ""}`, q),
         specs: best?.factory?.specs || extractSpecs(all1688Text),
@@ -313,10 +302,11 @@ export async function GET(req: Request) {
         delivery: `12-18 days to ${city}`,
         goodComment: "Very clear, brightness good",
         badComment: "No warranty in Nigeria",
-        whyBest: `Cheapest. You save ₦${(nigeriaPrice - nairaTotal).toLocaleString()} vs Nigeria.`,
+        whyBest: `Cheapest. Agent buys SAME product on 1688. You save ₦${(nigeriaPrice - nairaTotal).toLocaleString()} vs Nigeria.`,
         whyNot: "You wait 12-18 days. No return if it spoils.",
-        link: getStoreLink("1688", q),
-        googleLink: get1688GoogleLink(q),
+        link: aliExpressLink, // USER FINDS ON ALIEXPRESS
+        aliExpressLink,
+        agent1688Link, // AGENT BUYS ON 1688
         isBest: true,
       },
       {
@@ -360,7 +350,7 @@ export async function GET(req: Request) {
     ];
     result.comparison = comparison;
     result.verdict = result.shouldImport
-      ? `Want lowest price? Buy from 1688. You save ₦${(nigeriaPrice - nairaTotal).toLocaleString()}. Need it today? Buy in ${city} market.`
+      ? `Find it on AliExpress, agent buys SAME on 1688. You save ₦${(nigeriaPrice - nairaTotal).toLocaleString()}. Need it today? Buy in ${city} market.`
       : `For this product, buy in Nigeria. Import is not cheaper after shipping + customs.`;
     result.warning = "Prices are estimates. Confirm with seller before paying. Jumia prices change daily with sales.";
 
@@ -400,22 +390,13 @@ export async function GET(req: Request) {
           typeLabel: "FULL SERVICE - One Agent Does Everything",
           chinaOffice: hasChinaProof ? "Guangzhou, China - WeChat + Warehouse" : "China Office: NOT VERIFIED - Ask for video",
           kanoOffice: hasKanoProof ? `${a.location || "Kano"} - Shop + WhatsApp` : "Kano Office: NOT VERIFIED - Ask for video",
-          hasChinaProof,
-          hasKanoProof,
-          isFullService,
-          rating,
+          hasChinaProof, hasKanoProof, isFullService, rating,
           reviews: isSafe ? "15 positive mentions" : "2 negative mentions",
-          totalPricePerKg: fullPricePerKg,
-          marketFullService,
-          marketShipping: marketShippingOnly,
-          priceVerdict,
-          priceColor,
+          totalPricePerKg: fullPricePerKg, marketFullService, marketShipping: marketShippingOnly,
+          priceVerdict, priceColor,
           priceDetail: `ONE TOTAL PRICE: ₦${fullPricePerKg.toLocaleString()}/kg (Buying + Shipping + Customs + Delivery) | Market: ₦${marketFullService.low.toLocaleString()} - ₦${marketFullService.high.toLocaleString()}/kg`,
           priceBreakdown: `Includes: Buying Fee + Shipping + Customs + Lagos-${city} Delivery. No hidden charges. You pay once.`,
-          cheatReports: cheatReportsText,
-          verifiedNote: safetyAdvice,
-          isVerified: isSafe,
-          safetyAdvice,
+          cheatReports: cheatReportsText, verifiedNote: safetyAdvice, isVerified: isSafe, safetyAdvice,
           verificationChecklist: [
             hasChinaProof ? "✅ China warehouse proof found" : "❌ Ask for China warehouse video",
             hasKanoProof ? "✅ Kano shop proof found" : "❌ Ask for Kano shop video",
@@ -437,7 +418,7 @@ export async function GET(req: Request) {
     result.source = "NaijaImport • Live prices";
     result.quality = quality;
     result.city = city;
-    result.q = q; // Cleaned name, so frontend shows correct name
+    result.q = q;
 
     return NextResponse.json(result);
   } catch (e: any) {
