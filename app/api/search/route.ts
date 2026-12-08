@@ -26,6 +26,51 @@ async function tavilySearch(query: string, max_results = 5) {
   }
 }
 
+// REAL JUMIA PRICE - Scrape Jumia search page, not Tavily article
+async function getRealJumiaPrice(product: string) {
+  try {
+    const url = `https://www.jumia.com.ng/catalog/?q=${encodeURIComponent(product)}`;
+    const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36" } });
+    const html = await res.text();
+    const matches = [...html.matchAll(/(?:₦|NGN)\s*([\d,]{3,7})/g)].map(m => parseInt(m[1].replace(/,/g, ""), 10)).filter(n => n >= 1000 && n <= 200000);
+    if (matches.length === 0) return null;
+    matches.sort((a, b) => a - b);
+    const cheapest = matches.slice(0, 3);
+    const avg = Math.round(cheapest.reduce((a, b) => a + b, 0) / cheapest.length);
+    return { lowest: cheapest[0], average: avg };
+  } catch { return null; }
+}
+
+// REAL KONGA PRICE - Scrape Konga search page
+async function getRealKongaPrice(product: string) {
+  try {
+    const url = `https://www.konga.com/search?search=${encodeURIComponent(product)}`;
+    const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36" } });
+    const html = await res.text();
+    const matches = [...html.matchAll(/(?:₦|NGN)\s*([\d,]{3,7})/g)].map(m => parseInt(m[1].replace(/,/g, ""), 10)).filter(n => n >= 1000 && n <= 200000);
+    if (matches.length === 0) return null;
+    matches.sort((a, b) => a - b);
+    const cheapest = matches.slice(0, 3);
+    const avg = Math.round(cheapest.reduce((a, b) => a + b, 0) / cheapest.length);
+    return { lowest: cheapest[0], average: avg };
+  } catch { return null; }
+}
+
+// REAL JIJI PRICE - Scrape Jiji search page
+async function getRealJijiPrice(product: string) {
+  try {
+    const url = `https://jiji.ng/search?query=${encodeURIComponent(product)}`;
+    const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36" } });
+    const html = await res.text();
+    const matches = [...html.matchAll(/(?:₦|NGN)\s*([\d,]{3,7})/g)].map(m => parseInt(m[1].replace(/,/g, ""), 10)).filter(n => n >= 500 && n <= 200000);
+    if (matches.length === 0) return null;
+    matches.sort((a, b) => a - b);
+    const cheapest = matches.slice(0, 3);
+    const avg = Math.round(cheapest.reduce((a, b) => a + b, 0) / cheapest.length);
+    return { lowest: cheapest[0], average: avg };
+  } catch { return null; }
+}
+
 function cleanText(text: string, product: string) {
   if (!text) return `${product} - Original quality, ready stock.`;
   let t = text
@@ -42,27 +87,15 @@ function cleanText(text: string, product: string) {
   return short ? `${short}.` : `${product} - Original quality, ready stock.`;
 }
 
-// REAL STORE LINKS - 1688 FIXED with mobile link, Alibaba as separate store like Jumia/Jiji
+// REAL STORE LINKS - 1688 in English via Google Translate, user sees 1688, not Alibaba
 function getStoreLink(store: string, product: string) {
   const q = encodeURIComponent(product);
   const s = store.toLowerCase();
-  // 1688 - Mobile link keeps keyword. Desktop s.1688.com loses it and shows old history (Mini projector)
-  if (s.includes("1688")) return `https://m.1688.com/search.html?keywords=${q}`;
-  if (s.includes("alibaba")) return `https://www.alibaba.com/trade/search?searchText=${q}`;
+  if (s.includes("1688")) return `https://s-1688-com.translate.goog/selloffer/offer_search.htm?keywords=${q}&_x_tr_sl=zh-CN&_x_tr_tl=en&_x_tr_hl=en`;
   if (s.includes("jumia")) return `https://www.jumia.com.ng/catalog/?q=${q}`;
   if (s.includes("jiji")) return `https://jiji.ng/search?query=${q}`;
   if (s.includes("konga")) return `https://www.konga.com/search?search=${q}`;
   return `https://www.google.com/search?q=${q}`;
-}
-
-function extractNairaPrice(text: string) {
-  if (!text) return null;
-  const m = text.match(/(?:₦|NGN|Naira|N)\s*([\d,]{4,7})/i);
-  if (m) {
-    const n = parseInt(m[1].replace(/,/g, ""), 10);
-    if (n >= 1000 && n <= 500000) return n;
-  }
-  return null;
 }
 
 function extractRating(text: string) {
@@ -109,13 +142,16 @@ export async function GET(req: Request) {
   try {
     const result: any = await calculateProduct(q);
 
-    const [t1688, tJumia, tKonga, tFeedback, tShipping, tAgentFee] = await Promise.all([
+    const [t1688, tJumia, tKonga, tFeedback, tShipping, tAgentFee, jumiaReal, kongaReal, jijiReal] = await Promise.all([
       tavilySearch(`1688 ${q} ${qualityKeyword} product factory price`, 5),
-      tavilySearch(`${q} price Jumia Nigeria ₦ description rating`, 5),
-      tavilySearch(`${q} price Konga Jiji Nigeria ₦ description`, 5),
+      tavilySearch(`${q} price Jumia Nigeria description rating`, 5),
+      tavilySearch(`${q} price Konga Jiji Nigeria description`, 5),
       tavilySearch(`${q} 1688 reviews rating sold feedback comments`, 5),
       tavilySearch(`China to Nigeria full service agent shipping price per kg Guangzhou Kano`, 5),
       tavilySearch(`1688 full service agent Guangzhou Kano Nigeria buying shipping customs one agent`, 5),
+      getRealJumiaPrice(q),
+      getRealKongaPrice(q),
+      getRealJijiPrice(q),
     ]);
 
     let realImages: string[] = [];
@@ -153,19 +189,20 @@ export async function GET(req: Request) {
     const jumiaDesc = jumiaResult ? cleanText(jumiaText, q) : `${q} - Original quality, sold in Nigeria, ready stock.`;
     const jumiaRating = extractRating(jumiaDesc) || "4.2";
     const jumiaSpecs = extractSpecs(jumiaDesc) || "720p HD • WiFi";
-    const realJumiaPrice = extractNairaPrice(jumiaText);
+    // Jumia real price - Scraped, else estimate
     const jumiaEstimate = Math.round(nairaTotal * 3.2);
-    const jumiaPrice = realJumiaPrice || jumiaEstimate;
-    const jumiaIsEstimate = !realJumiaPrice;
+    const jumiaPrice = jumiaReal?.average || jumiaEstimate;
+    const jumiaIsEstimate = !jumiaReal;
+    const jumiaLowest = jumiaReal?.lowest || null;
     const nigeriaPrice = result.nigeria?.kano || jumiaPrice;
     const kongaResult = (tKonga.results || [])[0];
     const kongaText = kongaResult ? `${kongaResult.title} ${kongaResult.content || ""}` : "";
     const kongaDesc = kongaResult ? cleanText(kongaText, q) : `${q} - Sold by Nigerian vendor, check seller before paying.`;
-    const realKongaPrice = extractNairaPrice(kongaText);
-    const kongaPrice = realKongaPrice || Math.round(nigeriaPrice * 1.1);
-    const kongaIsEstimate = !realKongaPrice;
-    // Alibaba - Same factories as 1688, English, ~40% more than 1688 but cheaper than Jumia
-    const alibabaPrice = Math.round(nairaTotal * 1.4);
+    // Konga real first, else Jiji real, else estimate
+    const kongaRealPrice = kongaReal?.average || jijiReal?.average || null;
+    const kongaPrice = kongaRealPrice || Math.round(nigeriaPrice * 1.1);
+    const kongaIsEstimate = !kongaRealPrice;
+    const kongaLowest = kongaReal?.lowest || jijiReal?.lowest || null;
 
     const comparison = [
       {
@@ -188,29 +225,10 @@ export async function GET(req: Request) {
         isBest: true,
       },
       {
-        store: "Alibaba",
-        price: alibabaPrice,
-        isEstimate: true,
-        priceLabel: "Est. - English version of 1688",
-        title: `${q} on Alibaba`,
-        description: `${q} - Same factories as 1688, but in English.`,
-        specs: best?.factory?.specs || extractSpecs(all1688Text),
-        rating: "4.6",
-        reviews: "1,200",
-        sold: "5,000+",
-        delivery: `12-18 days to ${city}`,
-        goodComment: "English site, easy to read",
-        badComment: "More expensive than 1688",
-        whyBest: "Same factories as 1688, but in English. Good if you can't read Chinese.",
-        whyNot: "40% more expensive than 1688. Agent should still buy from 1688.",
-        link: getStoreLink("Alibaba", q),
-        isBest: false,
-      },
-      {
         store: "Jumia Nigeria",
         price: nigeriaPrice,
         isEstimate: jumiaIsEstimate,
-        priceLabel: jumiaIsEstimate ? "Est. - Check live price" : "Live price found",
+        priceLabel: jumiaIsEstimate ? "Est. - Check live price" : `Live: From ₦${jumiaLowest?.toLocaleString()} on Jumia`,
         title: `${q} on Jumia`,
         description: jumiaDesc,
         specs: jumiaSpecs,
@@ -229,7 +247,7 @@ export async function GET(req: Request) {
         store: "Konga / Jiji",
         price: kongaPrice,
         isEstimate: kongaIsEstimate,
-        priceLabel: kongaIsEstimate ? "Est. - Check live price" : "Live price found",
+        priceLabel: kongaIsEstimate ? "Est. - Check live price" : `Live: From ₦${kongaLowest?.toLocaleString()} on Konga/Jiji`,
         title: `${q} in Nigeria Market`,
         description: kongaDesc,
         specs: jumiaSpecs,
