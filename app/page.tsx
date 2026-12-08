@@ -76,19 +76,24 @@ function getRealImage(f: any, fallback: string) {
   return fallback;
 }
 
-// REAL STORE LINKS - 1688 FIXED with mobile link, Alibaba as separate store like Jumia/Jiji
+// REAL STORE LINKS - 1688 in English via Google Translate, NO Alibaba visible
 function getStoreLink(store: string, productName: string) {
   const q = encodeURIComponent(productName);
   const s = (store || "").toLowerCase();
-  // 1688 - Mobile link keeps keyword, desktop s.1688.com loses it and shows old history
-  if (s.includes("1688")) return `https://m.1688.com/search.html?keywords=${q}`;
-  if (s.includes("alibaba")) return `https://www.alibaba.com/trade/search?searchText=${q}`;
+  // 1688 via Translate: User sees 1688.com in English, keyword filled, no Alibaba
+  if (s.includes("1688")) return `https://s-1688-com.translate.goog/selloffer/offer_search.htm?keywords=${q}&_x_tr_sl=zh-CN&_x_tr_tl=en&_x_tr_hl=en`;
   if (s.includes("jumia")) return `https://www.jumia.com.ng/catalog/?q=${q}`;
   if (s.includes("jiji")) return `https://jiji.ng/search?query=${q}`;
   if (s.includes("konga")) return `https://www.konga.com/search?search=${q}`;
   if (s.includes("aliexpress")) return `https://www.aliexpress.com/wholesale?SearchText=${q}`;
   if (s.includes("slot")) return `https://slot.ng/?s=${q}`;
   return `https://www.google.com/search?q=${q}`;
+}
+
+// REAL 1688 LINK FOR AGENT - Agent needs real Chinese 1688, not Translate, to buy cheap
+function getAgent1688Link(factoryLink: string | undefined, productName: string) {
+  if (factoryLink && factoryLink.includes("1688.com")) return factoryLink;
+  return `https://m.1688.com/search.html?keywords=${encodeURIComponent(productName)}`;
 }
 
 function buildAgentLink(agent: any, message: string) {
@@ -252,7 +257,7 @@ export default function Home() {
               <div className="bg-white rounded-2xl border p-4 mt-3">
                 <p className="font-bold">Compare Prices</p>
                 <p className="text-xs text-gray-500">Same product, different stores. Best price is highlighted.</p>
-                <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">⚠️ 1688 price is calculated. Jumia / Konga / Alibaba prices are estimates - Tap "View on" to see live price.</p>
+                <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">⚠️ 1688 price is calculated. Jumia / Konga / Jiji prices are scraped live - Tap "View on" to see live price.</p>
                 {comparison.map((c: any, i: number) => (
                   <div key={i} className={`border rounded-xl p-3 mt-3 ${c.isBest ? "border-green-500 bg-green-50" : ""}`}>
                     <div className="flex justify-between items-start gap-2">
@@ -283,12 +288,11 @@ export default function Home() {
                 const key = `factory-${i}`;
                 const realImg = getRealImage(f, fallbackImg);
                 const showFallback = imgError[key];
-                // TWO LINKS: View = 1688 mobile (fixed), Agent = 1688 real + Alibaba English reference
+                // TWO LINKS: View = 1688 Translate (English, user sees 1688), Agent = Real 1688 (Chinese, agent buys cheap)
                 const viewLink = getStoreLink("1688", q);
-                const agent1688Link = f.factory.link?.includes("1688.com") ? f.factory.link : `https://m.1688.com/search.html?keywords=${encodeURIComponent(q)}`;
-                const alibabaLink = getStoreLink("Alibaba", q);
+                const agent1688Link = getAgent1688Link(f.factory.link, q);
                 const factoryLink = viewLink;
-                const msg = `Hello, NaijaImport Full Service. I am in ${city}, Nigeria. I want to import: ${f.factory.name} - 1688 Link (BUY FROM THIS, cheapest): ${agent1688Link} - Alibaba English (reference, same factories): ${alibabaLink} - Total est ₦${f.calc.total.toLocaleString()} - Quality: ${qualityLabel} - Specs: ${f.factory.specs || ""} - Please buy from 1688 + ship + clear + deliver to ${city} in ONE price. No hidden charges.`;
+                const msg = `Hello, NaijaImport Full Service. I am in ${city}, Nigeria. I want to import: ${f.factory.name} - 1688 Link (BUY FROM THIS, cheapest): ${agent1688Link} - Total est ₦${f.calc.total.toLocaleString()} - Quality: ${qualityLabel} - Specs: ${f.factory.specs || ""} - Please buy from 1688 + ship + clear + deliver to ${city} in ONE price. No hidden charges.`;
                 const agentLink = buildAgentLink(firstAgent, msg);
                 const myAgentLink = `https://wa.me/?text=${encodeURIComponent(msg)}`;
                 return (
@@ -309,7 +313,6 @@ export default function Home() {
                     <div className="text-[11px] mt-2 bg-gray-50 p-2 rounded-lg"><p>Factory ₦{f.calc.factory.toLocaleString()} + Shipping ₦{f.calc.shipping.toLocaleString()} + Customs ₦{f.calc.customs.toLocaleString()} + Agent ₦{f.calc.agentFee.toLocaleString()} + Lagos-{city} ₦{f.calc.lagosToKano.toLocaleString()} + Bank ₦{f.calc.bankCharge.toLocaleString()} = <b>₦{f.calc.total.toLocaleString()}</b></p></div>
                     <div className="flex gap-2 mt-2">
                       <a href={factoryLink} target="_blank" className="flex-1 text-center text-xs bg-black text-white py-2 rounded-lg font-bold">View on 1688</a>
-                      <a href={alibabaLink} target="_blank" className="flex-1 text-center text-xs bg-gray-100 text-black py-2 rounded-lg font-bold border">View on Alibaba</a>
                     </div>
                     <div className="flex gap-2 mt-2">
                       <a href={agentLink} target="_blank" className="flex-1 text-center text-xs bg-green-600 text-white py-2 rounded-lg font-bold">Send To Full Agent (1688)</a>
@@ -325,9 +328,8 @@ export default function Home() {
               <p className="text-xs text-gray-600 mt-1">Buys in China + Ships + Clears + Delivers to {city}. One payment. For all Nigeria, Kano is home base.</p>
               {data.shippingAdvice && <p className="text-[11px] text-blue-800 bg-blue-50 p-2 rounded-lg mt-2">{data.shippingAdvice} • To {city}.</p>}
               {data.agents?.map((a: any, i: number) => {
-                const agent1688 = best.factory.link?.includes("1688.com") ? best.factory.link : `https://m.1688.com/search.html?keywords=${encodeURIComponent(q)}`;
-                const agentAlibaba = getStoreLink("Alibaba", q);
-                const agentMsg = `Hello ${a.name}, NaijaImport Full Service. I am in ${city}, Nigeria. Do EVERYTHING: Buy + Ship + Clear + Deliver to ${city} in ONE price. Product: ${q} - Quality: ${qualityLabel} - 1688 Link (BUY FROM THIS, cheapest): ${agent1688} - Alibaba English (reference): ${agentAlibaba} - Total est ₦${best.calc.total.toLocaleString()}. Confirm ONE TOTAL PRICE per kg + send video of China warehouse + ${city} / Kano shop with your face.`;
+                const agent1688 = getAgent1688Link(best.factory.link, q);
+                const agentMsg = `Hello ${a.name}, NaijaImport Full Service. I am in ${city}, Nigeria. Do EVERYTHING: Buy + Ship + Clear + Deliver to ${city} in ONE price. Product: ${q} - Quality: ${qualityLabel} - 1688 Link (BUY FROM THIS, cheapest): ${agent1688} - Total est ₦${best.calc.total.toLocaleString()}. Confirm ONE TOTAL PRICE per kg + send video of China warehouse + ${city} / Kano shop with your face.`;
                 const chatLink = buildAgentLink(a, agentMsg);
                 return (
                   <div key={i} className="border rounded-xl p-3 mt-3">
