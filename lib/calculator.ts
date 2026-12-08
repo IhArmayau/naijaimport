@@ -31,17 +31,15 @@ export function calculateTotal(factoryPriceNaira: number, weightKg: number) {
   return { factory: factoryPriceNaira, shipping, customs, agentFee, lagosToKano, bankCharge, total };
 }
 export async function getRealFactories(product: string, cnyToNgn: number) {
-  // NEW: Ask Tavily for REAL images
   const search: any = await client.search(`${product} 1688`, {
     searchDepth: "advanced",
     includeDomains: ["1688.com", "detail.1688.com"],
-    maxResults: 8,
+    maxResults: 5,
     includeAnswer: true,
-    includeImages: true, // <-- THIS IS NEW, REAL IMAGES
+    includeImages: true,
     includeImageDescriptions: true,
   });
 
-  // Tavily returns images array separately
   const images: string[] = Array.isArray(search.images)
     ? search.images.map((img: any) => img.url).filter((u: string) => u && u.startsWith("http"))
     : [];
@@ -66,9 +64,7 @@ export async function getRealFactories(product: string, cnyToNgn: number) {
       type: years && years >= 4 ? "Manufacturer" : "Check on 1688",
       link: r.url,
       snippet: (r.content || "").substring(0, 200),
-      // NEW: Real image for this factory
       image: images[i] || images[0] || null,
-      // Fallback screenshot if Tavily image fails - frontend uses this
       screenshot: r.url ? `https://image.thum.io/get/width/600/crop/600/${encodeURIComponent(r.url)}` : null,
     };
   });
@@ -86,15 +82,20 @@ export async function getRealNigeriaPrice(product: string) {
       const m = text.match(/₦\s*([\d,]+)/);
       if (m) { const v = parseInt(m[1].replace(/,/g, "")); if (v > 1000) { lagos = v; break; } }
     }
-    return { kano: null, lagos, source: lagos ? "Tavily + Jumia" : "Not found" };
+    return { kano: null, lagos, source: lagos ? "NaijaImport + Jumia" : "Not found" };
   } catch { return { kano: null, lagos: null, source: "Failed" }; }
 }
 export async function calculateProduct(product: string) {
   const { cnyToNgn } = await getRealRate();
   const weightKg = estimateWeight(product);
-  const factories = await getRealFactories(product, cnyToNgn);
-  const agents = await findRealAgents(product);
-  const nigeria = await getRealNigeriaPrice(product);
+
+  // FAST: Run all 3 searches at same time, not one by one - 10s -> 3-4s
+  const [factories, agents, nigeria] = await Promise.all([
+    getRealFactories(product, cnyToNgn),
+    findRealAgents(product),
+    getRealNigeriaPrice(product),
+  ]);
+
   const factoriesWithCalc = factories.map((f: any) => ({ factory: f, calc: calculateTotal(f.factoryPrice, weightKg), realImage: f.image || f.screenshot || null }));
   factoriesWithCalc.sort((a: any, b: any) => a.calc.total - b.calc.total);
   const cheapest = factoriesWithCalc[0];
@@ -110,7 +111,7 @@ export async function calculateProduct(product: string) {
     shouldImport: cheapest.calc.total < kanoPrice,
     rate: cnyToNgn,
     weightKg,
-    source: "Tavily + 1688 Real Search + Live Rate + Real Images",
+    source: "NaijaImport Live Search • 1688 + Live Rate",
     warning: "Kano price is estimate, Kano has no website. Ask Kano seller for real price before paying.",
   };
 }
