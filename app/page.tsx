@@ -23,7 +23,12 @@ const SUGGESTIONS = [
   { name: "Solar Light", icon: "☀️" },
 ];
 
-// Helper: get real 1688 image - 1. Live image from backend, 2. Real screenshot of 1688 page, 3. Fallback
+const QUALITIES = [
+  { id: "cheap", label: "Cheap", desc: "720p • Low Price" },
+  { id: "standard", label: "Standard", desc: "1080p • Balanced" },
+  { id: "premium", label: "Premium", desc: "1080p • 5000 Lumens" },
+];
+
 function getRealImage(f: any, fallback: string) {
   if (f.factory?.image) return f.factory.image;
   if (f.realImage) return f.realImage;
@@ -31,7 +36,6 @@ function getRealImage(f: any, fallback: string) {
   return fallback;
 }
 
-// Helper: Build WhatsApp link WITH agent number - FIXED
 function buildAgentLink(agent: any, message: string) {
   const text = encodeURIComponent(message);
   if (agent?.whatsapp) {
@@ -45,23 +49,27 @@ function buildAgentLink(agent: any, message: string) {
 
 export default function Home() {
   const [q, setQ] = useState("");
+  const [quality, setQuality] = useState("standard");
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [imgError, setImgError] = useState<Record<string, boolean>>({});
 
-  async function search(query?: string) {
+  async function search(query?: string, qualityOverride?: string) {
     const term = query || q;
     if (!term) return;
+    const ql = qualityOverride || quality;
     setQ(term);
     setLoading(true); setData(null); setImgError({});
     window.scrollTo({ top: 0, behavior: "smooth" });
-    const res = await fetch(`/api/search?q=${encodeURIComponent(term)}`);
+    const res = await fetch(`/api/search?q=${encodeURIComponent(term)}&quality=${ql}`);
     const json = await res.json(); setData(json); setLoading(false);
   }
 
   const best = data?.factories?.[0];
   const fallbackImg = TRENDING.find((t) => t.name.toLowerCase() === q.toLowerCase())?.img || TRENDING[0].img;
   const firstAgent = data?.agents?.[0];
+  const comparison = data?.comparison || [];
+  const verdict = data?.verdict;
 
   return (
     <div className="min-h-screen bg-[#F7F7F5] text-black pb-10">
@@ -76,22 +84,27 @@ export default function Home() {
       </div>
 
       <div className="max-w-2xl mx-auto px-4">
-        {/* SEARCH */}
         <div className="bg-white rounded-2xl shadow p-4 mt-4">
           <h2 className="font-bold text-lg">What do you want to import?</h2>
-          <p className="text-xs text-gray-500 mt-1">We check real 1688 factory price + shipping + customs + agent fee, vs Kano price.</p>
+          <p className="text-xs text-gray-500 mt-1">We check real 1688 factory price + shipping + customs + agent fee, vs Jumia / Konga / Kano.</p>
           <div className="flex gap-2 mt-3">
             <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && search()} className="flex-1 border border-gray-300 bg-white rounded-xl px-4 py-3 outline-none text-sm" placeholder="e.g. Mini Projector..." />
             <button onClick={() => search()} disabled={loading} className="bg-black text-white px-5 py-3 rounded-xl font-bold text-sm shrink-0 flex items-center gap-2 disabled:opacity-70">
-              {loading ? (
-                <>
-                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                  Searching...
-                </>
-              ) : "Search"}
+              {loading ? (<><span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>Searching...</>) : "Search"}
             </button>
           </div>
-          {/* PROFESSIONAL SUGGESTIONS - Icon + Short Name, No 🔍 Spam */}
+
+          {/* QUALITY SELECTOR - NEW */}
+          <p className="text-[11px] font-bold text-gray-400 mt-4 mb-2 tracking-wide">CHOOSE QUALITY - SAME PRODUCT, DIFFERENT PIXEL</p>
+          <div className="grid grid-cols-3 gap-2">
+            {QUALITIES.map((ql) => (
+              <button key={ql.id} onClick={() => { setQuality(ql.id); if (q) search(q, ql.id); }} className={`border rounded-xl p-2 text-left ${quality === ql.id ? "bg-black text-white border-black" : "bg-white border-gray-200"}`}>
+                <p className="font-bold text-xs">{ql.label}</p>
+                <p className={`text-[10px] ${quality === ql.id ? "text-gray-300" : "text-gray-500"}`}>{ql.desc}</p>
+              </button>
+            ))}
+          </div>
+
           <p className="text-[11px] font-bold text-gray-400 mt-4 mb-2 tracking-wide">POPULAR SEARCHES</p>
           <div className="flex flex-wrap gap-2">
             {SUGGESTIONS.map((s) => (
@@ -102,27 +115,19 @@ export default function Home() {
           </div>
         </div>
 
-        {/* PROFESSIONAL LOADING - Spinner + Progress + Skeleton */}
         {loading && (
           <div className="bg-white rounded-2xl shadow p-5 mt-4">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-black rounded-full flex items-center justify-center shrink-0">
-                <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-              </div>
+              <div className="w-10 h-10 bg-black rounded-full flex items-center justify-center shrink-0"><span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span></div>
               <div className="flex-1 min-w-0">
-                <p className="font-bold text-sm truncate">Searching 1688 Live for "{q}"...</p>
-                <p className="text-xs text-gray-500">Checking factories • Prices • Agents</p>
+                <p className="font-bold text-sm truncate">Searching 1688 + Jumia + Konga for "{q}"...</p>
+                <p className="text-xs text-gray-500">Checking price • Specs • Ratings • Feedback</p>
               </div>
               <span className="text-[10px] bg-green-100 text-green-700 px-2 py-1 rounded-full font-bold animate-pulse shrink-0">LIVE</span>
             </div>
-            <div className="w-full bg-gray-100 h-2 rounded-full mt-4 overflow-hidden">
-              <div className="h-full bg-green-500 rounded-full animate-pulse" style={{ width: "70%" }}></div>
-            </div>
-            <div className="grid grid-cols-2 gap-3 mt-4">
-              <div className="h-24 bg-gray-100 rounded-xl animate-pulse"></div>
-              <div className="h-24 bg-gray-100 rounded-xl animate-pulse"></div>
-            </div>
-            <p className="text-center text-[11px] text-gray-400 mt-3">Real data takes 3-4 seconds. Please wait...</p>
+            <div className="w-full bg-gray-100 h-2 rounded-full mt-4 overflow-hidden"><div className="h-full bg-green-500 rounded-full animate-pulse" style={{ width: "70%" }}></div></div>
+            <div className="grid grid-cols-2 gap-3 mt-4"><div className="h-24 bg-gray-100 rounded-xl animate-pulse"></div><div className="h-24 bg-gray-100 rounded-xl animate-pulse"></div></div>
+            <p className="text-center text-[11px] text-gray-400 mt-3">Comparing price + description + rating. 4-6 seconds...</p>
           </div>
         )}
 
@@ -130,47 +135,85 @@ export default function Home() {
 
         {data && !data.error && best && (
           <div className="mt-4">
+            {/* VERDICT - WHICH ONE IS BEST */}
             <div className={`p-4 rounded-2xl ${data.shouldImport ? "bg-green-100 border border-green-300" : "bg-red-100 border border-red-300"}`}>
-              <p className="font-black text-lg">{data.shouldImport ? "✅ Import is cheaper" : "❌ Don't import, buy in Kano"}</p>
+              <p className="font-black text-lg">{data.shouldImport ? "✅ Import is cheaper" : "❌ Don't import, buy in Nigeria"}</p>
               <div className="grid grid-cols-3 gap-2 mt-3 text-center">
                 <div className="bg-white rounded-xl p-2"><p className="text-[10px] text-gray-500">1688 TOTAL</p><p className="font-bold text-sm">₦{best.calc.total.toLocaleString()}</p></div>
-                <div className="bg-white rounded-xl p-2"><p className="text-[10px] text-gray-500">KANO PRICE</p><p className="font-bold text-sm">₦{data.nigeria.kano.toLocaleString()}</p></div>
+                <div className="bg-white rounded-xl p-2"><p className="text-[10px] text-gray-500">NIGERIA PRICE</p><p className="font-bold text-sm">₦{data.nigeria.kano.toLocaleString()}</p></div>
                 <div className="bg-black text-white rounded-xl p-2"><p className="text-[10px] text-gray-300">YOU SAVE</p><p className="font-bold text-sm text-green-400">₦{data.saveVsKano.toLocaleString()}</p></div>
               </div>
               <p className="text-[11px] text-gray-600 mt-2">Rate: 1 Yuan = ₦{data.rate} | Source: {data.source}</p>
               <p className="text-[11px] text-orange-700 mt-1">⚠️ {data.warning}</p>
             </div>
 
+            {/* COMPARISON - NOT JUST PRICE, DESCRIPTION + WHICH IS BEST - NEW */}
+            {comparison.length > 0 && (
+              <div className="bg-white rounded-2xl shadow p-4 mt-4">
+                <p className="font-bold">⚖️ Compare - Price + Description + Which Is Best</p>
+                <p className="text-xs text-gray-500">We checked same product on 1688, Jumia & Konga. Not just price, check quality too.</p>
+                {comparison.map((c: any, i: number) => (
+                  <div key={i} className={`border rounded-xl p-3 mt-3 ${c.isBest ? "border-green-500 bg-green-50" : ""}`}>
+                    <div className="flex justify-between items-start">
+                      <p className="font-bold text-sm">{c.store} {c.isBest ? "🏆 BEST" : ""}</p>
+                      <span className="bg-black text-white text-[11px] px-2 py-1 rounded-full font-bold">₦{c.price?.toLocaleString?.() || c.price}</span>
+                    </div>
+                    <p className="text-xs text-gray-700 mt-2 leading-relaxed">{c.description || c.title}</p>
+                    <div className="flex flex-wrap gap-2 mt-2 text-[11px]">
+                      {c.rating && <span className="bg-yellow-100 px-2 py-0.5 rounded-full font-bold">⭐ {c.rating} {c.reviews ? `(${c.reviews} reviews)` : ""}</span>}
+                      {c.sold && <span className="bg-blue-100 px-2 py-0.5 rounded-full">Sold: {c.sold}</span>}
+                      {c.delivery && <span className="bg-gray-100 px-2 py-0.5 rounded-full">🚚 {c.delivery}</span>}
+                      {c.specs && <span className="bg-purple-100 px-2 py-0.5 rounded-full">{c.specs}</span>}
+                    </div>
+                    {c.goodComment && <p className="text-[11px] text-green-700 bg-green-50 p-2 rounded-lg mt-2">💬 Good: "{c.goodComment}"</p>}
+                    {c.badComment && <p className="text-[11px] text-red-700 bg-red-50 p-2 rounded-lg mt-1">⚠️ Bad: "{c.badComment}"</p>}
+                    {c.whyBest && <p className="text-xs font-bold mt-2">✅ Why Best: {c.whyBest}</p>}
+                    {c.whyNot && <p className="text-xs text-gray-600 mt-1">❌ {c.whyNot}</p>}
+                    {c.link && <a href={c.link} target="_blank" className="block text-center text-xs bg-black text-white py-2 rounded-lg mt-2 font-bold">View on {c.store} →</a>}
+                  </div>
+                ))}
+                {verdict && (
+                  <div className="bg-black text-white rounded-xl p-3 mt-3">
+                    <p className="font-bold text-sm">🏆 Verdict</p>
+                    <p className="text-xs mt-1 leading-relaxed">{verdict}</p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* FACTORY COMPARISON - WITH SPECS + FEEDBACK */}
             <div className="bg-white rounded-2xl shadow p-4 mt-4">
-              <p className="font-bold">🏭 Factory Comparison - Real 1688 Images</p>
-              <p className="text-xs text-gray-500">Tap image to open real 1688 page</p>
+              <p className="font-bold">🏭 Factory Comparison - Real 1688 Images + Feedback</p>
+              <p className="text-xs text-gray-500">Tap image to open real 1688 page. Check rating + comments before you pay.</p>
               {data.factories.map((f: any, i: number) => {
                 const key = `factory-${i}`;
                 const realImg = getRealImage(f, fallbackImg);
                 const showFallback = imgError[key];
-                const msg = `Hello, I want to import this from 1688: ${f.factory.name} - ${f.factory.link} - Total est ₦${f.calc.total.toLocaleString()} from NaijaImport`;
+                const msg = `Hello, I want to import this from 1688: ${f.factory.name} - ${f.factory.link} - Total est ₦${f.calc.total.toLocaleString()} from NaijaImport. Specs: ${f.factory.specs || ""} Rating: ${f.factory.rating || ""}`;
                 const agentLink = buildAgentLink(firstAgent, msg);
                 const myAgentLink = `https://wa.me/?text=${encodeURIComponent(msg)}`;
                 return (
                   <div key={i} className="border rounded-xl p-3 mt-3">
                     <div className="flex gap-3 items-start">
                       <a href={f.factory.link} target="_blank" className="shrink-0 relative">
-                        <img
-                          src={showFallback ? fallbackImg : realImg}
-                          onError={() => setImgError((prev) => ({ ...prev, [key]: true }))}
-                          alt={f.factory.name}
-                          className="w-28 h-28 object-cover rounded-xl border"
-                        />
+                        <img src={showFallback ? fallbackImg : realImg} onError={() => setImgError((prev) => ({ ...prev, [key]: true }))} alt={f.factory.name} className="w-28 h-28 object-cover rounded-xl border" />
                         <span className="absolute -top-1 -left-1 bg-black text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">{i === 0 ? "🥇" : i === 1 ? "🥈" : "🥉"}</span>
                       </a>
                       <div className="flex-1 min-w-0">
                         <p className="font-bold text-sm leading-tight line-clamp-2">{f.factory.name}</p>
                         <p className="text-[11px] text-gray-600 mt-1">📍 {f.factory.location} | 🏭 {f.factory.type} | {f.factory.years ? `${f.factory.years} Years` : "Years unknown"} | {f.factory.badge}</p>
+                        {(f.factory.rating || f.factory.specs) && <p className="text-[11px] mt-1">⭐ {f.factory.rating || "No rating"} {f.factory.sold ? `• Sold: ${f.factory.sold}` : ""} {f.factory.specs ? `• ${f.factory.specs}` : ""}</p>}
                         <p className="text-xs font-bold mt-1">TOTAL: <span className="text-green-600">₦{f.calc.total.toLocaleString()}</span></p>
                         <p className="text-[10px] text-gray-400 mt-0.5">{showFallback ? "Preview image • Tap to see real 1688" : "✓ Real 1688 product image"}</p>
                       </div>
                     </div>
                     <p className="text-xs text-gray-600 mt-2 line-clamp-2">{f.factory.snippet}</p>
+                    {(f.factory.goodComment || f.factory.badComment) && (
+                      <div className="mt-2 space-y-1">
+                        {f.factory.goodComment && <p className="text-[11px] text-green-700 bg-green-50 p-2 rounded-lg">💬 Buyer: "{f.factory.goodComment}"</p>}
+                        {f.factory.badComment && <p className="text-[11px] text-red-700 bg-red-50 p-2 rounded-lg">⚠️ Buyer Complaint: "{f.factory.badComment}"</p>}
+                      </div>
+                    )}
                     <div className="text-xs mt-2 bg-gray-50 p-2 rounded-lg space-y-1">
                       <p>Factory: ¥{f.factory.yuanPrice} = ₦{f.calc.factory.toLocaleString()} | Shipping: ₦{f.calc.shipping.toLocaleString()} | Customs: ₦{f.calc.customs.toLocaleString()}</p>
                       <p>Agent: ₦{f.calc.agentFee.toLocaleString()} + Lagos-Kano: ₦{f.calc.lagosToKano.toLocaleString()} + Bank: ₦{f.calc.bankCharge.toLocaleString()}</p>
@@ -205,7 +248,6 @@ export default function Home() {
           </div>
         )}
 
-        {/* PROFESSIONAL TRENDING - Bigger Image, Clean Badge */}
         <div className="mt-6">
           <div className="flex justify-between items-center">
             <h3 className="font-black text-lg">Trending In Kano</h3>
@@ -231,7 +273,7 @@ export default function Home() {
 
         <div className="bg-white rounded-2xl shadow p-4 mt-6">
           <p className="font-bold">How It Works - 3 Steps</p>
-          <p className="text-xs mt-2">1️⃣ Tap trending product or search • 2️⃣ See real 1688 image + total vs Kano price • 3️⃣ Tap Send To Agent</p>
+          <p className="text-xs mt-2">1️⃣ Tap trending product or search • 2️⃣ See real 1688 image + total vs Jumia / Kano price • 3️⃣ Tap Send To Agent</p>
           <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-3">⚠️ Never pay agent without checking 1688 price here first. If agent price is 2x higher than here, ask him why.</p>
         </div>
       </div>
