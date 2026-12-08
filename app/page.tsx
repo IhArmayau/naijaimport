@@ -23,7 +23,6 @@ const CATEGORIES = [
   { name: "Solar", icon: "☀️", query: "Solar Light" },
 ];
 
-// CITIES - Kano is default, Taraba added
 const CITIES = ["Kano", "Lagos", "Abuja", "Kaduna", "Port Harcourt", "Ibadan", "Enugu", "Katsina", "Taraba"];
 
 function getQualities(productName: string) {
@@ -75,6 +74,20 @@ function getRealImage(f: any, fallback: string) {
   if (f.realImage) return f.realImage;
   if (f.factory?.link) return `https://image.thum.io/get/width/600/crop/600/${encodeURIComponent(f.factory.link)}`;
   return fallback;
+}
+
+// REAL STORE LINKS - Goes directly to Jumia / Jiji / 1688 search, not blog
+function getStoreLink(store: string, productName: string) {
+  const q = encodeURIComponent(productName);
+  const s = (store || "").toLowerCase();
+  if (s.includes("1688")) return `https://s.1688.com/selloffer/offer_search.htm?keywords=${q}`;
+  if (s.includes("jumia")) return `https://www.jumia.com.ng/catalog/?q=${q}`;
+  if (s.includes("jiji")) return `https://jiji.ng/search?query=${q}`;
+  if (s.includes("konga")) return `https://www.konga.com/search?search=${q}`;
+  if (s.includes("alibaba")) return `https://www.alibaba.com/trade/search?searchText=${q}`;
+  if (s.includes("aliexpress")) return `https://www.aliexpress.com/wholesale?SearchText=${q}`;
+  if (s.includes("slot")) return `https://slot.ng/?s=${q}`;
+  return `https://www.google.com/search?q=${q}`;
 }
 
 function buildAgentLink(agent: any, message: string) {
@@ -170,8 +183,8 @@ export default function Home() {
         </div>
       </div>
 
-      <div className="max-w-2xl mx-auto px-3">
-        {!data && (
+      <div className="max-w-2xl mx-auto px-3 pt-1">
+        {!data && !loading && (
           <div className="bg-green-50 border border-green-100 rounded-2xl p-4 mt-3 flex items-center justify-between">
             <div>
               <p className="text-[10px] bg-green-600 text-white inline-block px-2 py-0.5 rounded-full font-bold">IMPORT DEAL • SAVE UP TO 88% • {city.toUpperCase()}</p>
@@ -183,7 +196,7 @@ export default function Home() {
           </div>
         )}
 
-        {!data && (
+        {!data && !loading && (
           <div className="bg-white rounded-2xl border p-3 mt-3">
             <p className="font-bold text-sm px-1">Shop By Category</p>
             <div className="grid grid-cols-4 gap-2 mt-2">
@@ -202,10 +215,10 @@ export default function Home() {
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 bg-black rounded-full flex items-center justify-center shrink-0"><span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span></div>
               <div className="flex-1 min-w-0">
-                <p className="font-bold text-sm truncate">Searching 1688 + Jumia + Full Agent for "{q}"...</p>
-                <p className="text-xs text-gray-500">City: {city} • Quality: {qualityLabel} • Price • Specs</p>
+                <p className="font-bold text-sm truncate">Finding best price for "{q}"...</p>
+                <p className="text-xs text-gray-500">Checking factories in China • {city}</p>
               </div>
-              <span className="text-[10px] bg-green-100 text-green-700 px-2 py-1 rounded-full font-bold animate-pulse shrink-0">LIVE</span>
+              <span className="text-[10px] bg-green-100 text-green-700 px-2 py-1 rounded-full font-bold shrink-0">LIVE</span>
             </div>
             <div className="w-full bg-gray-100 h-2 rounded-full mt-4 overflow-hidden"><div className="h-full bg-green-500 rounded-full animate-pulse" style={{ width: "70%" }}></div></div>
             <div className="grid grid-cols-2 gap-3 mt-4"><div className="h-28 bg-gray-100 rounded-xl animate-pulse"></div><div className="h-28 bg-gray-100 rounded-xl animate-pulse"></div></div>
@@ -230,35 +243,31 @@ export default function Home() {
                 <span className="bg-green-100 text-green-700 text-xs font-bold px-2 py-1 rounded-full mb-1">-{Math.round((1 - best.calc.total / data.nigeria.kano) * 100)}%</span>
               </div>
               <p className="text-[11px] text-gray-500">1688 Total (Factory + Shipping + Customs + Full Agent) • {city} Price: ₦{data.nigeria.kano.toLocaleString()} • Save: <span className="text-green-600 font-bold">₦{data.saveVsKano.toLocaleString()}</span></p>
-              <p className="text-[11px] text-gray-500 mt-1">Delivering to {city} • Rate: 1 Yuan = ₦{data.rate} | {data.source}</p>
-              <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">⚠️ {data.warning} • Price shown for {city}. Change city at top to see your city price.</p>
+              <p className="text-[11px] text-gray-500 mt-1">Delivering to {city} • 1 Yuan = ₦{data.rate}</p>
+              <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">⚠️ Prices are estimates. Confirm with seller before paying.</p>
             </div>
 
             {comparison.length > 0 && (
               <div className="bg-white rounded-2xl border p-4 mt-3">
-                <p className="font-bold">Compare - Same Product, 3 Places</p>
-                <p className="text-xs text-gray-500">Not just price - check description, rating, delivery, which is best.</p>
+                <p className="font-bold">Compare Prices</p>
+                <p className="text-xs text-gray-500">Same product, different stores. Best price is highlighted.</p>
                 {comparison.map((c: any, i: number) => (
                   <div key={i} className={`border rounded-xl p-3 mt-3 ${c.isBest ? "border-green-500 bg-green-50" : ""}`}>
                     <div className="flex justify-between items-start gap-2">
-                      <p className="font-bold text-sm">{c.store} {c.isBest ? "BEST" : ""}</p>
-                      <p className="font-black text-sm shrink-0">₦{c.price?.toLocaleString?.() || c.price}</p>
+                      <p className="font-bold text-sm">{c.store} {c.isBest ? "• BEST PRICE" : ""}</p>
+                      <p className="font-black text-base shrink-0">₦{c.price?.toLocaleString?.() || c.price}</p>
                     </div>
-                    <p className="text-xs text-gray-700 mt-2 leading-relaxed line-clamp-3">{c.description || c.title}</p>
                     <div className="flex flex-wrap gap-1.5 mt-2 text-[11px]">
                       {c.rating && <span className="bg-yellow-100 px-2 py-0.5 rounded-full font-bold">⭐ {c.rating}</span>}
-                      {c.sold && <span className="bg-blue-100 px-2 py-0.5 rounded-full">Sold: {c.sold}</span>}
                       {c.delivery && <span className="bg-gray-100 px-2 py-0.5 rounded-full">🚚 {c.delivery}</span>}
-                      {c.specs && <span className="bg-purple-100 px-2 py-0.5 rounded-full">{c.specs}</span>}
+                      {c.sold && <span className="bg-blue-100 px-2 py-0.5 rounded-full">Sold: {c.sold}</span>}
                     </div>
-                    {c.goodComment && <p className="text-[11px] text-green-700 bg-green-50 p-2 rounded-lg mt-2">"{c.goodComment}"</p>}
-                    {c.badComment && <p className="text-[11px] text-red-700 bg-red-50 p-2 rounded-lg mt-1">⚠️ "{c.badComment}"</p>}
-                    {c.whyBest && <p className="text-xs font-bold mt-2">✅ {c.whyBest}</p>}
+                    {c.whyBest && <p className="text-xs font-bold mt-2 text-green-700">✅ {c.whyBest}</p>}
                     {c.whyNot && <p className="text-xs text-gray-600 mt-1">❌ {c.whyNot}</p>}
-                    {c.link && <a href={c.link} target="_blank" className="block text-center text-xs bg-black text-white py-2 rounded-lg mt-2 font-bold">View on {c.store} →</a>}
+                    <a href={getStoreLink(c.store, q)} target="_blank" className="block text-center text-xs bg-black text-white py-2 rounded-lg mt-2 font-bold">View on {c.store} →</a>
                   </div>
                 ))}
-                {verdict && <div className="bg-black text-white rounded-xl p-3 mt-3"><p className="font-bold text-sm">Verdict</p><p className="text-xs mt-1 leading-relaxed">{verdict} • For {city}.</p></div>}
+                <div className="bg-black text-white rounded-xl p-3 mt-3"><p className="font-bold text-sm">Our Advice</p><p className="text-xs mt-1 leading-relaxed">Want lowest price? Buy from 1688. Need it today? Buy in {city} market.</p></div>
               </div>
             )}
 
@@ -269,13 +278,14 @@ export default function Home() {
                 const key = `factory-${i}`;
                 const realImg = getRealImage(f, fallbackImg);
                 const showFallback = imgError[key];
-                const msg = `Hello, NaijaImport Full Service (Option B). I am in ${city}, Nigeria. I want to import: ${f.factory.name} - ${f.factory.link} - Total est ₦${f.calc.total.toLocaleString()} - Quality: ${qualityLabel} - Specs: ${f.factory.specs || ""} - Please buy + ship + clear + deliver to ${city} in ONE price. No hidden charges.`;
+                const factoryLink = f.factory.link?.includes("1688.com") ? f.factory.link : getStoreLink("1688", q);
+                const msg = `Hello, NaijaImport Full Service (Option B). I am in ${city}, Nigeria. I want to import: ${f.factory.name} - ${factoryLink} - Total est ₦${f.calc.total.toLocaleString()} - Quality: ${qualityLabel} - Specs: ${f.factory.specs || ""} - Please buy + ship + clear + deliver to ${city} in ONE price. No hidden charges.`;
                 const agentLink = buildAgentLink(firstAgent, msg);
                 const myAgentLink = `https://wa.me/?text=${encodeURIComponent(msg)}`;
                 return (
                   <div key={i} className="border rounded-xl p-3 mt-3">
                     <div className="flex gap-3">
-                      <a href={f.factory.link} target="_blank" className="shrink-0 relative">
+                      <a href={factoryLink} target="_blank" className="shrink-0 relative">
                         <img src={showFallback ? fallbackImg : realImg} onError={() => setImgError((prev) => ({ ...prev, [key]: true }))} alt={f.factory.name} className="w-24 h-24 object-cover rounded-xl border" />
                         <span className="absolute -top-1 -left-1 bg-black text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">{i === 0 ? "1" : i === 1 ? "2" : "3"}</span>
                       </a>
@@ -287,15 +297,9 @@ export default function Home() {
                       </div>
                     </div>
                     <p className="text-xs text-gray-600 mt-2 line-clamp-2">{f.factory.snippet}</p>
-                    {(f.factory.goodComment || f.factory.badComment) && (
-                      <div className="mt-2 space-y-1">
-                        {f.factory.goodComment && <p className="text-[11px] text-green-700 bg-green-50 p-2 rounded-lg">"{f.factory.goodComment}"</p>}
-                        {f.factory.badComment && <p className="text-[11px] text-red-700 bg-red-50 p-2 rounded-lg">⚠️ "{f.factory.badComment}"</p>}
-                      </div>
-                    )}
                     <div className="text-[11px] mt-2 bg-gray-50 p-2 rounded-lg"><p>Factory ₦{f.calc.factory.toLocaleString()} + Shipping ₦{f.calc.shipping.toLocaleString()} + Customs ₦{f.calc.customs.toLocaleString()} + Agent ₦{f.calc.agentFee.toLocaleString()} + Lagos-{city} ₦{f.calc.lagosToKano.toLocaleString()} + Bank ₦{f.calc.bankCharge.toLocaleString()} = <b>₦{f.calc.total.toLocaleString()}</b></p></div>
                     <div className="flex gap-2 mt-2">
-                      <a href={f.factory.link} target="_blank" className="flex-1 text-center text-xs bg-black text-white py-2 rounded-lg font-bold">View on 1688</a>
+                      <a href={factoryLink} target="_blank" className="flex-1 text-center text-xs bg-black text-white py-2 rounded-lg font-bold">View on 1688</a>
                       <a href={agentLink} target="_blank" className="flex-1 text-center text-xs bg-green-600 text-white py-2 rounded-lg font-bold">Send To Full Agent</a>
                     </div>
                     <a href={myAgentLink} target="_blank" className="block text-center text-[11px] text-gray-600 underline mt-2">Or Share To My Own Agent</a>
@@ -366,7 +370,7 @@ export default function Home() {
             </div>
             <div className="bg-white rounded-2xl border p-4 mt-4">
               <p className="font-bold text-sm">Why NaijaImport? For All Nigeria, Home Is Kano</p>
-              <p className="text-xs text-gray-600 mt-1 leading-relaxed">Jumia sells you in Nigeria. We show you factory price in China + specs + rating + Full Agent who buys + ships + clears + delivers to {city} in ONE price. You save 70-88%. Kano is our home, but we deliver to Lagos, Abuja, Kaduna, PH, Ibadan, Enugu, Taraba - All Nigeria.</p>
+              <p className="text-xs text-gray-600 mt-1 leading-relaxed">We show you factory price in China + specs + rating + Full Agent who buys + ships + clears + delivers to {city} in ONE price. You save 70-88%. Kano is our home, but we deliver to Lagos, Abuja, Kaduna, PH, Ibadan, Enugu, Taraba - All Nigeria.</p>
               <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">⚠️ Never pay agent without checking 1688 price here first.</p>
             </div>
           </div>
