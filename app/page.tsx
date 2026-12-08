@@ -25,14 +25,14 @@ const CATEGORIES = [
 
 const CITIES = ["Kano", "Lagos", "Abuja", "Kaduna", "Port Harcourt", "Ibadan", "Enugu", "Katsina", "Taraba"];
 
-// SMART - Clean user typing: earpod/airpod/earphone -> Wireless Earbuds
+// SMART: earpod/airpod -> Wireless Earbuds
 function cleanSearchTerm(input: string) {
   const s = (input || "").toLowerCase().trim();
   if (s.includes("earpod") || s.includes("airpod") || s.includes("earbud") || s.includes("earphone")) return "Wireless Earbuds";
   if (s.includes("projector")) return "Mini Projector";
   if (s.includes("ring light") || s.includes("ringlight")) return "Ring Light";
-  if (s.includes("power bank") || s.includes("powerbank") || s.includes("power")) return "Power Bank 20000mAh";
-  if (s.includes("clipper") || s.includes("shaving") || s.includes("hair")) return "Hair Clipper";
+  if (s.includes("power bank") || s.includes("powerbank")) return "Power Bank 20000mAh";
+  if (s.includes("clipper") || s.includes("shaving")) return "Hair Clipper";
   if (s.includes("speaker")) return "Bluetooth Speaker";
   if (s.includes("watch")) return "Smart Watch";
   if (s.includes("solar")) return "Solar Light";
@@ -42,46 +42,14 @@ function cleanSearchTerm(input: string) {
 
 function getQualities(productName: string) {
   const n = (productName || "").toLowerCase();
-  if (n.includes("projector")) return [
-    { id: "cheap", label: "Cheap", desc: "720p" },
-    { id: "standard", label: "Standard", desc: "1080p" },
-    { id: "premium", label: "Premium", desc: "1080p • 5000L" },
-  ];
-  if (n.includes("earbud") || n.includes("airpod") || n.includes("earphone")) return [
-    { id: "cheap", label: "Cheap", desc: "Basic" },
-    { id: "standard", label: "Standard", desc: "24h Battery" },
-    { id: "premium", label: "Premium", desc: "ANC • 36h" },
-  ];
-  if (n.includes("watch")) return [
-    { id: "cheap", label: "Cheap", desc: "Basic" },
-    { id: "standard", label: "Standard", desc: "7 Days" },
-    { id: "premium", label: "Premium", desc: "GPS • 14 Days" },
-  ];
-  if (n.includes("power bank") || n.includes("power")) return [
-    { id: "cheap", label: "Cheap", desc: "10000mAh" },
-    { id: "standard", label: "Standard", desc: "20000mAh" },
-    { id: "premium", label: "Premium", desc: "65W Fast" },
-  ];
-  if (n.includes("clipper") || n.includes("hair")) return [
-    { id: "cheap", label: "Cheap", desc: "Basic" },
-    { id: "standard", label: "Standard", desc: "3h Battery" },
-    { id: "premium", label: "Premium", desc: "Titanium • 5h" },
-  ];
-  if (n.includes("speaker")) return [
-    { id: "cheap", label: "Cheap", desc: "5W" },
-    { id: "standard", label: "Standard", desc: "20W • Bass" },
-    { id: "premium", label: "Premium", desc: "40W • Bass" },
-  ];
-  if (n.includes("ring light") || n.includes("light") || n.includes("led") || n.includes("solar")) return [
-    { id: "cheap", label: "Cheap", desc: "Small" },
-    { id: "standard", label: "Standard", desc: "10 inch" },
-    { id: "premium", label: "Premium", desc: "18 inch RGB" },
-  ];
-  return [
-    { id: "cheap", label: "Cheap", desc: "Basic" },
-    { id: "standard", label: "Standard", desc: "Good" },
-    { id: "premium", label: "Premium", desc: "Best" },
-  ];
+  if (n.includes("projector")) return [{ id: "cheap", label: "Cheap", desc: "720p" }, { id: "standard", label: "Standard", desc: "1080p" }, { id: "premium", label: "Premium", desc: "1080p • 5000L" }];
+  if (n.includes("earbud") || n.includes("airpod") || n.includes("earphone")) return [{ id: "cheap", label: "Cheap", desc: "Basic" }, { id: "standard", label: "Standard", desc: "24h Battery" }, { id: "premium", label: "Premium", desc: "ANC • 36h" }];
+  if (n.includes("watch")) return [{ id: "cheap", label: "Cheap", desc: "Basic" }, { id: "standard", label: "Standard", desc: "7 Days" }, { id: "premium", label: "Premium", desc: "GPS • 14 Days" }];
+  if (n.includes("power bank") || n.includes("power")) return [{ id: "cheap", label: "Cheap", desc: "10000mAh" }, { id: "standard", label: "Standard", desc: "20000mAh" }, { id: "premium", label: "Premium", desc: "65W Fast" }];
+  if (n.includes("clipper") || n.includes("hair")) return [{ id: "cheap", label: "Cheap", desc: "Basic" }, { id: "standard", label: "Standard", desc: "3h Battery" }, { id: "premium", label: "Premium", desc: "Titanium • 5h" }];
+  if (n.includes("speaker")) return [{ id: "cheap", label: "Cheap", desc: "5W" }, { id: "standard", label: "Standard", desc: "20W • Bass" }, { id: "premium", label: "Premium", desc: "40W • Bass" }];
+  if (n.includes("ring light") || n.includes("light") || n.includes("led") || n.includes("solar")) return [{ id: "cheap", label: "Cheap", desc: "Small" }, { id: "standard", label: "Standard", desc: "10 inch" }, { id: "premium", label: "Premium", desc: "18 inch RGB" }];
+  return [{ id: "cheap", label: "Cheap", desc: "Basic" }, { id: "standard", label: "Standard", desc: "Good" }, { id: "premium", label: "Premium", desc: "Best" }];
 }
 
 function getRealImage(f: any, fallback: string) {
@@ -91,29 +59,30 @@ function getRealImage(f: any, fallback: string) {
   return fallback;
 }
 
-// SMART 1688 LINKS - Desktop search s.1688.com (actually runs), NOT mobile m.1688.com (loses keyword)
-function getStoreLink(store: string, productName: string) {
-  const q = encodeURIComponent(productName);
-  const s = (store || "").toLowerCase();
-  // 1688 DESKTOP via Translate: s.1688.com/selloffer/offer_search.htm - Real search, English, keyword filled
-  if (s.includes("1688")) return `https://s-1688-com.translate.goog/selloffer/offer_search.htm?keywords=${q}&_x_tr_sl=zh-CN&_x_tr_tl=en&_x_tr_hl=en`;
-  if (s.includes("jumia")) return `https://www.jumia.com.ng/catalog/?q=${q}`;
-  if (s.includes("jiji")) return `https://jiji.ng/search?query=${q}`;
-  if (s.includes("konga")) return `https://www.konga.com/search?search=${q}`;
-  if (s.includes("aliexpress")) return `https://www.aliexpress.com/wholesale?SearchText=${q}`;
-  if (s.includes("slot")) return `https://slot.ng/?s=${q}`;
-  return `https://www.google.com/search?q=${q}`;
+// ===== CORE LOGIC: AliExpress for USER to FIND, 1688 for AGENT to BUY =====
+
+// 1. USER SEES PRODUCT HERE - AliExpress (works in Nigeria, no login, English)
+function getAliExpressLink(productName: string) {
+  return `https://www.aliexpress.com/wholesale?SearchText=${encodeURIComponent(productName)}`;
 }
 
-// BACKUP - Always works, even if 1688 blocks Translate: Google shows only 1688 products with pictures
-function get1688GoogleLink(productName: string) {
-  return `https://www.google.com/search?q=site:1688.com+${encodeURIComponent(productName)}&tbm=isch`;
-}
-
-// REAL 1688 FOR AGENT - Agent needs real Chinese 1688 desktop, not Translate, to buy cheap
+// 2. AGENT BUYS SAME PRODUCT HERE - 1688 (cheapest, agent has 1688 App)
 function getAgent1688Link(factoryLink: string | undefined, productName: string) {
   if (factoryLink && factoryLink.includes("1688.com")) return factoryLink;
   return `https://s.1688.com/selloffer/offer_search.htm?keywords=${encodeURIComponent(productName)}`;
+}
+
+// Store links - If store is 1688, user sees AliExpress instead (same product, works in Nigeria)
+function getStoreLink(store: string, productName: string) {
+  const q = encodeURIComponent(productName);
+  const s = (store || "").toLowerCase();
+  if (s.includes("1688")) return getAliExpressLink(productName); // User finds on AliExpress
+  if (s.includes("jumia")) return `https://www.jumia.com.ng/catalog/?q=${q}`;
+  if (s.includes("jiji")) return `https://jiji.ng/search?query=${q}`;
+  if (s.includes("konga")) return `https://www.konga.com/search?search=${q}`;
+  if (s.includes("aliexpress")) return getAliExpressLink(productName);
+  if (s.includes("slot")) return `https://slot.ng/?s=${q}`;
+  return `https://www.google.com/search?q=${q}`;
 }
 
 function buildAgentLink(agent: any, message: string) {
@@ -156,7 +125,7 @@ export default function Home() {
   async function search(query?: string, qualityOverride?: string) {
     const raw = query || q;
     if (!raw) return;
-    const term = cleanSearchTerm(raw); // SMART: earpod -> Wireless Earbuds
+    const term = cleanSearchTerm(raw);
     const ql = qualityOverride || quality;
     setQ(term);
     setLoading(true); setData(null); setImgError({});
@@ -193,7 +162,7 @@ export default function Home() {
           <div className="flex gap-2 mt-2">
             <div className="flex-1 bg-gray-100 rounded-full flex items-center px-4 py-2.5">
               <span className="text-gray-400 text-sm">🔍</span>
-              <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && search()} className="flex-1 outline-none text-sm px-2 text-black bg-transparent min-w-0" placeholder="Search 1688... e.g. earpod, projector" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && search()} className="flex-1 outline-none text-sm px-2 text-black bg-transparent min-w-0" placeholder="Search... e.g. earpod, projector" />
             </div>
             <button onClick={() => search()} disabled={loading} className="bg-black text-white px-4 py-2.5 rounded-full font-bold text-sm shrink-0 flex items-center gap-1.5">
               {loading ? (<><span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>...</>) : "Search"}
@@ -215,8 +184,8 @@ export default function Home() {
           <div className="bg-green-50 border border-green-100 rounded-2xl p-4 mt-3 flex items-center justify-between">
             <div>
               <p className="text-[10px] bg-green-600 text-white inline-block px-2 py-0.5 rounded-full font-bold">IMPORT DEAL • SAVE UP TO 88% • {city.toUpperCase()}</p>
-              <p className="font-black text-lg leading-tight mt-2 text-black">Import From 1688<br />Pay {city} Price? No!</p>
-              <p className="text-xs text-gray-600 mt-1">Same product, 70-88% cheaper than {city} market</p>
+              <p className="font-black text-lg leading-tight mt-2 text-black">Find on AliExpress<br />Agent Buys on 1688</p>
+              <p className="text-xs text-gray-600 mt-1">You find product on AliExpress. Agent buys SAME product cheaper on 1688.</p>
               <p className="text-[11px] font-bold mt-2 text-black">Ends in: <span className="bg-black text-white px-1.5 py-0.5 rounded">{String(timer.h).padStart(2, "0")}</span> : <span className="bg-black text-white px-1.5 py-0.5 rounded">{String(timer.m).padStart(2, "0")}</span> : <span className="bg-black text-white px-1.5 py-0.5 rounded">{String(timer.s).padStart(2, "0")}</span></p>
             </div>
             <div className="text-5xl shrink-0">📦</div>
@@ -243,7 +212,7 @@ export default function Home() {
               <div className="w-10 h-10 bg-black rounded-full flex items-center justify-center shrink-0"><span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span></div>
               <div className="flex-1 min-w-0">
                 <p className="font-bold text-sm truncate">Finding best price for "{q}"...</p>
-                <p className="text-xs text-gray-500">Checking factories in China • {city}</p>
+                <p className="text-xs text-gray-500">Finding on AliExpress + 1688 • {city}</p>
               </div>
               <span className="text-[10px] bg-green-100 text-green-700 px-2 py-1 rounded-full font-bold shrink-0">LIVE</span>
             </div>
@@ -272,6 +241,7 @@ export default function Home() {
               <p className="text-[11px] text-gray-500">1688 Total (Factory + Shipping + Customs + Full Agent) • {city} Price: ₦{data.nigeria.kano.toLocaleString()} • Save: <span className="text-green-600 font-bold">₦{data.saveVsKano.toLocaleString()}</span></p>
               <p className="text-[11px] text-gray-500 mt-1">Delivering to {city} • 1 Yuan = ₦{data.rate}</p>
               {data.confidence && <p className="text-[11px] font-bold mt-1" style={{ color: data.confidence.color === "green" ? "#16a34a" : data.confidence.color === "yellow" ? "#ca8a04" : "#ea580c" }}>● {data.confidence.label}</p>}
+              <p className="text-[11px] text-blue-700 bg-blue-50 p-2 rounded-lg mt-2">ℹ️ How it works: You find product on AliExpress below. Agent finds SAME product on 1688 and buys it cheaper for you.</p>
               <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">⚠️ Prices are estimates. Confirm with seller before paying. Jumia prices change daily with sales.</p>
             </div>
 
@@ -279,13 +249,12 @@ export default function Home() {
               <div className="bg-white rounded-2xl border p-4 mt-3">
                 <p className="font-bold">Compare Prices</p>
                 <p className="text-xs text-gray-500">Same product, different stores. Best price is highlighted.</p>
-                <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">⚠️ 1688 price is calculated. Jumia / Konga / Jiji prices are scraped live - Tap "View on" to see live price. If 1688 shows empty, tap "1688 on Google".</p>
                 {comparison.map((c: any, i: number) => {
                   const is1688 = c.store.toLowerCase().includes("1688");
                   return (
                     <div key={i} className={`border rounded-xl p-3 mt-3 ${c.isBest ? "border-green-500 bg-green-50" : ""}`}>
                       <div className="flex justify-between items-start gap-2">
-                        <p className="font-bold text-sm">{c.store} {c.isBest ? "• BEST PRICE" : ""}</p>
+                        <p className="font-bold text-sm">{is1688 ? "1688 Factory (via Agent)" : c.store} {c.isBest ? "• BEST PRICE" : ""}</p>
                         <div className="text-right shrink-0">
                           <p className="font-black text-base">₦{c.price?.toLocaleString?.() || c.price}</p>
                           {c.priceLabel && <p className={`text-[10px] font-bold ${c.isEstimate ? "text-orange-600" : "text-green-600"}`}>{c.priceLabel}</p>}
@@ -298,8 +267,14 @@ export default function Home() {
                       </div>
                       {c.whyBest && <p className="text-xs font-bold mt-2 text-green-700">✅ {c.whyBest}</p>}
                       {c.whyNot && <p className="text-xs text-gray-600 mt-1">❌ {c.whyNot}</p>}
-                      <a href={getStoreLink(c.store, q)} target="_blank" className="block text-center text-xs bg-black text-white py-2 rounded-lg mt-2 font-bold">View on {c.store} →</a>
-                      {is1688 && <a href={get1688GoogleLink(q)} target="_blank" className="block text-center text-xs bg-gray-100 text-black py-2 rounded-lg mt-2 font-bold border">1688 on Google (Always Works) →</a>}
+                      {is1688 ? (
+                        <>
+                          <a href={getAliExpressLink(q)} target="_blank" className="block text-center text-xs bg-black text-white py-2 rounded-lg mt-2 font-bold">Find Same Product on AliExpress →</a>
+                          <p className="text-[10px] text-gray-500 mt-1">Find it on AliExpress, agent will buy SAME product on 1688.</p>
+                        </>
+                      ) : (
+                        <a href={getStoreLink(c.store, q)} target="_blank" className="block text-center text-xs bg-black text-white py-2 rounded-lg mt-2 font-bold">View on {c.store} →</a>
+                      )}
                     </div>
                   );
                 })}
@@ -308,22 +283,23 @@ export default function Home() {
             )}
 
             <div className="bg-white rounded-2xl border p-4 mt-3">
-              <p className="font-bold">Factory Picks - 1688</p>
-              <p className="text-xs text-gray-500">Check rating + comments before you pay.</p>
+              <p className="font-bold">Factory Picks - Find on AliExpress, Buy on 1688</p>
+              <p className="text-xs text-gray-500">Find product on AliExpress, agent buys SAME product on 1688.</p>
               {data.factories.map((f: any, i: number) => {
                 const key = `factory-${i}`;
                 const realImg = getRealImage(f, fallbackImg);
                 const showFallback = imgError[key];
-                const viewLink = getStoreLink("1688", q);
+                // CORE: AliExpress = User finds, 1688 = Agent buys
+                const aliExpressLink = getAliExpressLink(q);
                 const agent1688Link = getAgent1688Link(f.factory.link, q);
-                const factoryLink = viewLink;
-                const msg = `Hello, NaijaImport Full Service. I am in ${city}, Nigeria. I want to import: ${f.factory.name} - 1688 Link (BUY FROM THIS, cheapest): ${agent1688Link} - Total est ₦${f.calc.total.toLocaleString()} - Quality: ${qualityLabel} - Specs: ${f.factory.specs || ""} - Please buy from 1688 + ship + clear + deliver to ${city} in ONE price. No hidden charges.`;
+                // Agent message: Has BOTH links - AliExpress to IDENTIFY, 1688 to BUY
+                const msg = `Hello, NaijaImport Full Service. I am in ${city}, Nigeria. I found this product on AliExpress, please find SAME product on 1688 and buy it for me.\n\nProduct: ${f.factory.name}\nSpecs: ${f.factory.specs || ""} - Quality: ${qualityLabel}\nTotal est ₦${f.calc.total.toLocaleString()}\n\n1) AliExpress Link (FIND product here, this is the EXACT product I want): ${aliExpressLink}\n\n2) 1688 Link (BUY SAME product here, cheapest): ${agent1688Link}\n\nPlease buy SAME product from 1688 + ship + clear + deliver to ${city} in ONE price. No hidden charges. Send me picture of product before you buy.`;
                 const agentLink = buildAgentLink(firstAgent, msg);
                 const myAgentLink = `https://wa.me/?text=${encodeURIComponent(msg)}`;
                 return (
                   <div key={i} className="border rounded-xl p-3 mt-3">
                     <div className="flex gap-3">
-                      <a href={factoryLink} target="_blank" className="shrink-0 relative">
+                      <a href={aliExpressLink} target="_blank" className="shrink-0 relative">
                         <img src={showFallback ? fallbackImg : realImg} onError={() => setImgError((prev) => ({ ...prev, [key]: true }))} alt={f.factory.name} className="w-24 h-24 object-cover rounded-xl border" />
                         <span className="absolute -top-1 -left-1 bg-black text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">{i === 0 ? "1" : i === 1 ? "2" : "3"}</span>
                       </a>
@@ -337,12 +313,11 @@ export default function Home() {
                     <p className="text-xs text-gray-600 mt-2 line-clamp-2">{f.factory.snippet}</p>
                     <div className="text-[11px] mt-2 bg-gray-50 p-2 rounded-lg"><p>Factory ₦{f.calc.factory.toLocaleString()} + Shipping ₦{f.calc.shipping.toLocaleString()} + Customs ₦{f.calc.customs.toLocaleString()} + Agent ₦{f.calc.agentFee.toLocaleString()} + Lagos-{city} ₦{f.calc.lagosToKano.toLocaleString()} + Bank ₦{f.calc.bankCharge.toLocaleString()} = <b>₦{f.calc.total.toLocaleString()}</b></p></div>
                     <div className="flex gap-2 mt-2">
-                      <a href={factoryLink} target="_blank" className="flex-1 text-center text-xs bg-black text-white py-2 rounded-lg font-bold">View on 1688</a>
-                      <a href={get1688GoogleLink(q)} target="_blank" className="flex-1 text-center text-xs bg-gray-100 text-black py-2 rounded-lg font-bold border">1688 on Google</a>
+                      <a href={aliExpressLink} target="_blank" className="flex-1 text-center text-xs bg-black text-white py-2 rounded-lg font-bold">Find on AliExpress</a>
                     </div>
-                    <p className="text-[10px] text-gray-500 mt-1">If 1688 shows empty / CAPTCHA, tap "1688 on Google" - It always shows 1688 products.</p>
+                    <p className="text-[10px] text-gray-500 mt-1 text-center">Find product on AliExpress (works in Nigeria) → Agent buys SAME on 1688.</p>
                     <div className="flex gap-2 mt-2">
-                      <a href={agentLink} target="_blank" className="flex-1 text-center text-xs bg-green-600 text-white py-2 rounded-lg font-bold">Send To Full Agent (1688)</a>
+                      <a href={agentLink} target="_blank" className="flex-1 text-center text-xs bg-green-600 text-white py-2 rounded-lg font-bold">Send To Agent - Buy SAME on 1688</a>
                     </div>
                     <a href={myAgentLink} target="_blank" className="block text-center text-[11px] text-gray-600 underline mt-2">Or Share To My Own Agent</a>
                   </div>
@@ -351,12 +326,13 @@ export default function Home() {
             </div>
 
             <div className="bg-white rounded-2xl border p-4 mt-3 border-t-4 border-green-500">
-              <p className="font-bold">Full Service Agent - One Agent Does All • For {city}</p>
-              <p className="text-xs text-gray-600 mt-1">Buys in China + Ships + Clears + Delivers to {city}. One payment. For all Nigeria, Kano is home base.</p>
+              <p className="font-bold">Full Service Agent - Buys SAME Product on 1688 • For {city}</p>
+              <p className="text-xs text-gray-600 mt-1">You find on AliExpress. Agent finds SAME on 1688 + Ships + Clears + Delivers to {city}. One payment.</p>
               {data.shippingAdvice && <p className="text-[11px] text-blue-800 bg-blue-50 p-2 rounded-lg mt-2">{data.shippingAdvice} • To {city}.</p>}
               {data.agents?.map((a: any, i: number) => {
+                const aliLink = getAliExpressLink(q);
                 const agent1688 = getAgent1688Link(best.factory.link, q);
-                const agentMsg = `Hello ${a.name}, NaijaImport Full Service. I am in ${city}, Nigeria. Do EVERYTHING: Buy + Ship + Clear + Deliver to ${city} in ONE price. Product: ${q} - Quality: ${qualityLabel} - 1688 Link (BUY FROM THIS, cheapest): ${agent1688} - Total est ₦${best.calc.total.toLocaleString()}. Confirm ONE TOTAL PRICE per kg + send video of China warehouse + ${city} / Kano shop with your face.`;
+                const agentMsg = `Hello ${a.name}, NaijaImport Full Service. I am in ${city}, Nigeria. I found product on AliExpress, please find SAME product on 1688 and buy it.\n\nProduct: ${q} - Quality: ${qualityLabel}\nTotal est ₦${best.calc.total.toLocaleString()}\n\n1) AliExpress Link (FIND EXACT product here): ${aliLink}\n2) 1688 Link (BUY SAME product here, cheapest): ${agent1688}\n\nDo EVERYTHING: Buy SAME product on 1688 + Ship + Clear + Deliver to ${city} in ONE price. Confirm ONE TOTAL PRICE per kg + send video of China warehouse + ${city} / Kano shop with your face + send picture of product before you buy.`;
                 const chatLink = buildAgentLink(a, agentMsg);
                 return (
                   <div key={i} className="border rounded-xl p-3 mt-3">
@@ -376,7 +352,7 @@ export default function Home() {
                     </div>
                     {a.verificationChecklist && <div className="bg-green-50 p-2 rounded-lg mt-2">{a.verificationChecklist.map((v: string, vi: number) => (<p key={vi} className="text-[11px]">{v}</p>))}</div>}
                     <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">{a.safetyAdvice || a.verifiedNote || "Test with ₦10,000 small order first."}</p>
-                    <a href={chatLink} target="_blank" className="block text-center text-xs bg-green-600 text-white py-2.5 rounded-lg mt-2 font-bold">Chat Full Agent - Deliver To {city} (Buy from 1688)</a>
+                    <a href={chatLink} target="_blank" className="block text-center text-xs bg-green-600 text-white py-2.5 rounded-lg mt-2 font-bold">Chat Agent - Buy SAME on 1688, Deliver To {city}</a>
                   </div>
                 );
               })}
@@ -390,9 +366,9 @@ export default function Home() {
           <div className="mt-3">
             <div className="flex justify-between items-center px-1">
               <h3 className="font-black text-base">Import Deals In {city} • Save 70-88%</h3>
-              <span className="text-xs text-gray-500">1688 vs {city}</span>
+              <span className="text-xs text-gray-500">AliExpress Find • 1688 Buy</span>
             </div>
-            <p className="text-xs text-gray-500 px-1">Same product, check why import is cheaper than {city} market. Tap to see real 1688 price.</p>
+            <p className="text-xs text-gray-500 px-1">Find product on AliExpress, agent buys SAME product cheaper on 1688.</p>
             <div className="grid grid-cols-2 gap-2.5 mt-2.5">
               {TRENDING.map((p) => (
                 <button key={p.name} onClick={() => search(p.name)} className="bg-white rounded-xl border overflow-hidden text-left">
@@ -406,15 +382,15 @@ export default function Home() {
                     <p className="text-[11px] text-gray-500 mt-0.5">⭐ {p.rating} ({p.reviews})</p>
                     <p className="font-black text-[15px] mt-1">₦{p.importPrice.toLocaleString()}</p>
                     <p className="text-[11px] text-gray-400"><span className="line-through">₦{p.kano.toLocaleString()}</span> <span className="text-green-600 font-bold">{city} Price</span></p>
-                    <p className="text-[11px] text-green-600 font-bold mt-1">Check 1688 Price →</p>
+                    <p className="text-[11px] text-green-600 font-bold mt-1">Find on AliExpress →</p>
                   </div>
                 </button>
               ))}
             </div>
             <div className="bg-white rounded-2xl border p-4 mt-4">
-              <p className="font-bold text-sm">Why NaijaImport? For All Nigeria, Home Is Kano</p>
-              <p className="text-xs text-gray-600 mt-1 leading-relaxed">We show you factory price in China + specs + rating + Full Agent who buys + ships + clears + delivers to {city} in ONE price. You save 70-88%. Kano is our home, but we deliver to Lagos, Abuja, Kaduna, PH, Ibadan, Enugu, Taraba - All Nigeria.</p>
-              <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">⚠️ Never pay agent without checking 1688 price here first.</p>
+              <p className="font-bold text-sm">How It Works? Find on AliExpress, Buy on 1688</p>
+              <p className="text-xs text-gray-600 mt-1 leading-relaxed">1. You search product, you see it on AliExpress (works in Nigeria).<br />2. You tap "Send To Agent" - Agent gets AliExpress link + 1688 link.<br />3. Agent finds SAME product on 1688 (cheapest) and buys it.<br />4. Agent ships + clears + delivers to {city} in ONE price. You save 70-88%.</p>
+              <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">⚠️ Never pay agent without checking price here first. Ask agent to send picture of SAME product before buying.</p>
             </div>
           </div>
         )}
