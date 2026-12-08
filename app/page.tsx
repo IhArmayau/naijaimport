@@ -25,7 +25,6 @@ const CATEGORIES = [
 
 const CITIES = ["Kano", "Lagos", "Abuja", "Kaduna", "Port Harcourt", "Ibadan", "Enugu", "Katsina", "Taraba"];
 
-// SMART: earpod/airpod -> Wireless Earbuds
 function cleanSearchTerm(input: string) {
   const s = (input || "").toLowerCase().trim();
   if (s.includes("earpod") || s.includes("airpod") || s.includes("earbud") || s.includes("earphone")) return "Wireless Earbuds";
@@ -59,24 +58,20 @@ function getRealImage(f: any, fallback: string) {
   return fallback;
 }
 
-// ===== CORE LOGIC: AliExpress for USER to FIND, 1688 for AGENT to BUY =====
-
-// 1. USER SEES PRODUCT HERE - AliExpress (works in Nigeria, no login, English)
+// ===== CORE: Find on AliExpress, Buy SAME on 1688, Confirm BEFORE Buy =====
 function getAliExpressLink(productName: string) {
   return `https://www.aliexpress.com/wholesale?SearchText=${encodeURIComponent(productName)}`;
 }
 
-// 2. AGENT BUYS SAME PRODUCT HERE - 1688 (cheapest, agent has 1688 App)
 function getAgent1688Link(factoryLink: string | undefined, productName: string) {
   if (factoryLink && factoryLink.includes("1688.com")) return factoryLink;
   return `https://s.1688.com/selloffer/offer_search.htm?keywords=${encodeURIComponent(productName)}`;
 }
 
-// Store links - If store is 1688, user sees AliExpress instead (same product, works in Nigeria)
 function getStoreLink(store: string, productName: string) {
   const q = encodeURIComponent(productName);
   const s = (store || "").toLowerCase();
-  if (s.includes("1688")) return getAliExpressLink(productName); // User finds on AliExpress
+  if (s.includes("1688")) return getAliExpressLink(productName);
   if (s.includes("jumia")) return `https://www.jumia.com.ng/catalog/?q=${q}`;
   if (s.includes("jiji")) return `https://jiji.ng/search?query=${q}`;
   if (s.includes("konga")) return `https://www.konga.com/search?search=${q}`;
@@ -96,6 +91,34 @@ function buildAgentLink(agent: any, message: string) {
   return `https://wa.me/?text=${text}`;
 }
 
+// EXACT MATCH: Agent must match by PHOTO, not keyword, and send photo back first
+function buildExactMatchAgentMsg(productName: string, specs: string, qualityLabel: string, total: number, city: string, aliLink: string, agent1688Link: string) {
+  return `Hello, NaijaImport. I am in ${city}, Nigeria. I found EXACT product on AliExpress. Find SAME product on 1688. DO NOT buy different one.
+
+Product: ${productName}
+Specs MUST MATCH: ${specs} - Quality: ${qualityLabel}
+Total est ₦${total.toLocaleString()}
+
+1) AliExpress Link (SEE EXACT PHOTO + SPECS - Screenshot this photo): ${aliLink}
+2) 1688 Link (BUY SAME here): ${agent1688Link}
+
+⚠️ HOW TO FIND EXACT PRODUCT ON 1688:
+- DO NOT type name on 1688. 1688 will show 10,000 different products.
+- Open AliExpress link, screenshot the product photo.
+- Open 1688 App > Tap CAMERA icon > Upload that screenshot.
+- 1688 will show SAME product by PHOTO. That is the exact one.
+
+⚠️ BEFORE YOU BUY, YOU MUST SEND ME:
+1. Screenshot / Photo of 1688 product you found
+2. Specs of that 1688 product (must match AliExpress specs above)
+3. 1688 price
+
+I will check: Photo same? Specs same? Color same? Size same?
+If I say YES, then you buy. If I say NO, DO NOT BUY.
+
+Reply: "I understand, I will send photo first before buying"`;
+}
+
 export default function Home() {
   const [q, setQ] = useState("");
   const [quality, setQuality] = useState("standard");
@@ -104,6 +127,9 @@ export default function Home() {
   const [loading, setLoading] = useState(false);
   const [imgError, setImgError] = useState<Record<string, boolean>>({});
   const [timer, setTimer] = useState({ h: 11, m: 27, s: 30 });
+  // EXACT MATCH: Checklist per factory - user ticks when agent sends photo back
+  const [checks, setChecks] = useState<Record<string, { photo: boolean; specs: boolean; color: boolean; size: boolean }>>({});
+  const [copied, setCopied] = useState("");
 
   useEffect(() => {
     const t = setInterval(() => {
@@ -128,11 +154,21 @@ export default function Home() {
     const term = cleanSearchTerm(raw);
     const ql = qualityOverride || quality;
     setQ(term);
-    setLoading(true); setData(null); setImgError({});
+    setLoading(true); setData(null); setImgError({}); setChecks({});
     window.scrollTo({ top: 0, behavior: "smooth" });
     const res = await fetch(`/api/search?q=${encodeURIComponent(term)}&quality=${ql}&city=${encodeURIComponent(city)}`);
     const json = await res.json(); setData(json); setLoading(false);
   }
+
+  const toggleCheck = (key: string, field: "photo" | "specs" | "color" | "size") => {
+    setChecks((prev) => ({ ...prev, [key]: { photo: false, specs: false, color: false, size: false, ...(prev[key] || {}), [field]: !(prev[key]?.[field]) } }));
+  };
+
+  const copyText = async (text: string, id: string) => {
+    try { await navigator.clipboard.writeText(text); } catch { }
+    setCopied(id);
+    setTimeout(() => setCopied(""), 2000);
+  };
 
   const best = data?.factories?.[0];
   const fallbackImg = TRENDING.find((t) => t.name.toLowerCase() === q.toLowerCase())?.img || TRENDING[0].img;
@@ -184,8 +220,8 @@ export default function Home() {
           <div className="bg-green-50 border border-green-100 rounded-2xl p-4 mt-3 flex items-center justify-between">
             <div>
               <p className="text-[10px] bg-green-600 text-white inline-block px-2 py-0.5 rounded-full font-bold">IMPORT DEAL • SAVE UP TO 88% • {city.toUpperCase()}</p>
-              <p className="font-black text-lg leading-tight mt-2 text-black">Find on AliExpress<br />Agent Buys on 1688</p>
-              <p className="text-xs text-gray-600 mt-1">You find product on AliExpress. Agent buys SAME product cheaper on 1688.</p>
+              <p className="font-black text-lg leading-tight mt-2 text-black">Find on AliExpress<br />Agent Buys SAME on 1688</p>
+              <p className="text-xs text-gray-600 mt-1">You find product. Agent matches by PHOTO. You confirm before agent buys.</p>
               <p className="text-[11px] font-bold mt-2 text-black">Ends in: <span className="bg-black text-white px-1.5 py-0.5 rounded">{String(timer.h).padStart(2, "0")}</span> : <span className="bg-black text-white px-1.5 py-0.5 rounded">{String(timer.m).padStart(2, "0")}</span> : <span className="bg-black text-white px-1.5 py-0.5 rounded">{String(timer.s).padStart(2, "0")}</span></p>
             </div>
             <div className="text-5xl shrink-0">📦</div>
@@ -241,8 +277,11 @@ export default function Home() {
               <p className="text-[11px] text-gray-500">1688 Total (Factory + Shipping + Customs + Full Agent) • {city} Price: ₦{data.nigeria.kano.toLocaleString()} • Save: <span className="text-green-600 font-bold">₦{data.saveVsKano.toLocaleString()}</span></p>
               <p className="text-[11px] text-gray-500 mt-1">Delivering to {city} • 1 Yuan = ₦{data.rate}</p>
               {data.confidence && <p className="text-[11px] font-bold mt-1" style={{ color: data.confidence.color === "green" ? "#16a34a" : data.confidence.color === "yellow" ? "#ca8a04" : "#ea580c" }}>● {data.confidence.label}</p>}
-              <p className="text-[11px] text-blue-700 bg-blue-50 p-2 rounded-lg mt-2">ℹ️ How it works: You find product on AliExpress below. Agent finds SAME product on 1688 and buys it cheaper for you.</p>
-              <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">⚠️ Prices are estimates. Confirm with seller before paying. Jumia prices change daily with sales.</p>
+              <div className="bg-blue-50 p-3 rounded-xl mt-2">
+                <p className="text-[11px] font-bold text-blue-800">ℹ️ EXACT MATCH - 3 Steps:</p>
+                <p className="text-[11px] text-blue-700 mt-1 leading-relaxed">1. You find product on AliExpress below<br />2. Agent finds SAME by PHOTO on 1688 + sends you photo back<br />3. You check photo + specs below, tap YES to buy or NO if wrong</p>
+              </div>
+              <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">⚠️ NEVER let agent buy without sending photo first. If agent buys wrong product, you lose money.</p>
             </div>
 
             {comparison.length > 0 && (
@@ -270,7 +309,7 @@ export default function Home() {
                       {is1688 ? (
                         <>
                           <a href={getAliExpressLink(q)} target="_blank" className="block text-center text-xs bg-black text-white py-2 rounded-lg mt-2 font-bold">Find Same Product on AliExpress →</a>
-                          <p className="text-[10px] text-gray-500 mt-1">Find it on AliExpress, agent will buy SAME product on 1688.</p>
+                          <p className="text-[10px] text-gray-500 mt-1">Find it on AliExpress, agent will match SAME by photo on 1688.</p>
                         </>
                       ) : (
                         <a href={getStoreLink(c.store, q)} target="_blank" className="block text-center text-xs bg-black text-white py-2 rounded-lg mt-2 font-bold">View on {c.store} →</a>
@@ -283,19 +322,23 @@ export default function Home() {
             )}
 
             <div className="bg-white rounded-2xl border p-4 mt-3">
-              <p className="font-bold">Factory Picks - Find on AliExpress, Buy on 1688</p>
-              <p className="text-xs text-gray-500">Find product on AliExpress, agent buys SAME product on 1688.</p>
+              <p className="font-bold">Factory Picks - Find on AliExpress, Match on 1688, Confirm Before Buy</p>
+              <p className="text-xs text-gray-500">Step 1: Find on AliExpress. Step 2: Agent matches by photo. Step 3: You confirm.</p>
               {data.factories.map((f: any, i: number) => {
                 const key = `factory-${i}`;
                 const realImg = getRealImage(f, fallbackImg);
                 const showFallback = imgError[key];
-                // CORE: AliExpress = User finds, 1688 = Agent buys
-                const aliExpressLink = getAliExpressLink(q);
-                const agent1688Link = getAgent1688Link(f.factory.link, q);
-                // Agent message: Has BOTH links - AliExpress to IDENTIFY, 1688 to BUY
-                const msg = `Hello, NaijaImport Full Service. I am in ${city}, Nigeria. I found this product on AliExpress, please find SAME product on 1688 and buy it for me.\n\nProduct: ${f.factory.name}\nSpecs: ${f.factory.specs || ""} - Quality: ${qualityLabel}\nTotal est ₦${f.calc.total.toLocaleString()}\n\n1) AliExpress Link (FIND product here, this is the EXACT product I want): ${aliExpressLink}\n\n2) 1688 Link (BUY SAME product here, cheapest): ${agent1688Link}\n\nPlease buy SAME product from 1688 + ship + clear + deliver to ${city} in ONE price. No hidden charges. Send me picture of product before you buy.`;
-                const agentLink = buildAgentLink(firstAgent, msg);
-                const myAgentLink = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+                const aliExpressLink = f.aliExpressLink || getAliExpressLink(q);
+                const agent1688Link = f.agent1688Link || getAgent1688Link(f.factory.link, q);
+                const check = checks[key] || { photo: false, specs: false, color: false, size: false };
+                const allChecked = check.photo && check.specs && check.color && check.size;
+                const exactMsg = buildExactMatchAgentMsg(f.factory.name, f.factory.specs || "", qualityLabel, f.calc.total, city, aliExpressLink, agent1688Link);
+                const agentLink = buildAgentLink(firstAgent, exactMsg);
+                const myAgentLink = `https://wa.me/?text=${encodeURIComponent(exactMsg)}`;
+                const yesMsg = `YES - BUY THIS ONE. I checked your 1688 photo. Photo SAME as AliExpress, Specs SAME: ${f.factory.specs || ""}, Color SAME, Size SAME. Buy it now. Product: ${f.factory.name} - Total ₦${f.calc.total.toLocaleString()} - Deliver to ${city} in ONE price.`;
+                const noMsg = `NO - WRONG PRODUCT. DO NOT BUY. Your 1688 photo is DIFFERENT from AliExpress photo. Photo / Specs / Color / Size does NOT match. Find another one on 1688 by PHOTO and send me new photo. Do NOT buy this one. Product: ${f.factory.name}`;
+                const yesLink = buildAgentLink(firstAgent, yesMsg);
+                const noLink = buildAgentLink(firstAgent, noMsg);
                 return (
                   <div key={i} className="border rounded-xl p-3 mt-3">
                     <div className="flex gap-3">
@@ -312,27 +355,56 @@ export default function Home() {
                     </div>
                     <p className="text-xs text-gray-600 mt-2 line-clamp-2">{f.factory.snippet}</p>
                     <div className="text-[11px] mt-2 bg-gray-50 p-2 rounded-lg"><p>Factory ₦{f.calc.factory.toLocaleString()} + Shipping ₦{f.calc.shipping.toLocaleString()} + Customs ₦{f.calc.customs.toLocaleString()} + Agent ₦{f.calc.agentFee.toLocaleString()} + Lagos-{city} ₦{f.calc.lagosToKano.toLocaleString()} + Bank ₦{f.calc.bankCharge.toLocaleString()} = <b>₦{f.calc.total.toLocaleString()}</b></p></div>
-                    <div className="flex gap-2 mt-2">
+
+                    {/* STEP 1 - FIND */}
+                    <p className="text-[11px] font-bold mt-3">STEP 1 - Find Exact Product:</p>
+                    <div className="flex gap-2 mt-1">
                       <a href={aliExpressLink} target="_blank" className="flex-1 text-center text-xs bg-black text-white py-2 rounded-lg font-bold">Find on AliExpress</a>
+                      <button onClick={() => copyText(aliExpressLink, `ali-${key}`)} className="px-3 text-xs bg-gray-100 rounded-lg font-bold border">{copied === `ali-${key}` ? "Copied ✅" : "Copy Link"}</button>
                     </div>
-                    <p className="text-[10px] text-gray-500 mt-1 text-center">Find product on AliExpress (works in Nigeria) → Agent buys SAME on 1688.</p>
-                    <div className="flex gap-2 mt-2">
-                      <a href={agentLink} target="_blank" className="flex-1 text-center text-xs bg-green-600 text-white py-2 rounded-lg font-bold">Send To Agent - Buy SAME on 1688</a>
+                    <p className="text-[10px] text-gray-500 mt-1">Screenshot this AliExpress photo. Send screenshot to agent.</p>
+
+                    {/* STEP 2 - SEND TO AGENT */}
+                    <p className="text-[11px] font-bold mt-3">STEP 2 - Send To Agent (Agent MUST send photo back first):</p>
+                    <div className="flex gap-2 mt-1">
+                      <a href={agentLink} target="_blank" className="flex-1 text-center text-xs bg-green-600 text-white py-2 rounded-lg font-bold">Send To Agent - Match By Photo</a>
                     </div>
-                    <a href={myAgentLink} target="_blank" className="block text-center text-[11px] text-gray-600 underline mt-2">Or Share To My Own Agent</a>
+                    <a href={myAgentLink} target="_blank" className="block text-center text-[11px] text-gray-600 underline mt-1">Or Share To My Own Agent</a>
+
+                    {/* STEP 3 - CONFIRM BEFORE BUY */}
+                    <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-3 mt-3">
+                      <p className="text-[11px] font-bold">STEP 3 - Agent Sent Photo Back? Check EXACT MATCH:</p>
+                      <p className="text-[10px] text-gray-600 mt-1">Tick ONLY if agent's 1688 photo matches AliExpress. All 4 must be YES.</p>
+                      {([["photo", "📸 Photo SAME? - Same shape, same look"], ["specs", `⚙️ Specs SAME? - ${f.factory.specs || "Specs"}`], ["color", "🎨 Color SAME?"], ["size", "📏 Size SAME?"]] as const).map(([field, label]) => (
+                        <button key={field} onClick={() => toggleCheck(key, field)} className={`flex items-center gap-2 w-full text-left text-[11px] p-2 rounded-lg mt-1 font-bold ${check[field] ? "bg-green-100 text-green-700" : "bg-white border"}`}>
+                          <span className={`w-4 h-4 rounded border flex items-center justify-center text-[10px] ${check[field] ? "bg-green-600 text-white" : "bg-white"}`}>{check[field] ? "✓" : ""}</span>
+                          {label}
+                        </button>
+                      ))}
+                      {allChecked ? (
+                        <p className="text-[11px] font-bold text-green-700 bg-green-100 p-2 rounded-lg mt-2">✅ All 4 MATCH - Safe to buy. Tap YES below.</p>
+                      ) : (
+                        <p className="text-[11px] font-bold text-orange-700 bg-orange-100 p-2 rounded-lg mt-2">⚠️ Do NOT tap YES until all 4 are ticked. If any is NO, tap NO.</p>
+                      )}
+                      <div className="flex gap-2 mt-2">
+                        <a href={allChecked ? yesLink : "#"} onClick={(e) => { if (!allChecked) e.preventDefault(); }} className={`flex-1 text-center text-xs py-2.5 rounded-lg font-bold ${allChecked ? "bg-green-600 text-white" : "bg-gray-200 text-gray-400"}`}>✅ YES - Buy This One</a>
+                        <a href={noLink} target="_blank" className="flex-1 text-center text-xs bg-red-600 text-white py-2.5 rounded-lg font-bold">❌ NO - Wrong Product</a>
+                      </div>
+                      <p className="text-[10px] text-gray-500 mt-1 text-center">YES = Agent buys now. NO = Agent must find another by photo.</p>
+                    </div>
                   </div>
                 );
               })}
             </div>
 
             <div className="bg-white rounded-2xl border p-4 mt-3 border-t-4 border-green-500">
-              <p className="font-bold">Full Service Agent - Buys SAME Product on 1688 • For {city}</p>
-              <p className="text-xs text-gray-600 mt-1">You find on AliExpress. Agent finds SAME on 1688 + Ships + Clears + Delivers to {city}. One payment.</p>
+              <p className="font-bold">Full Service Agent - Matches SAME on 1688 • For {city}</p>
+              <p className="text-xs text-gray-600 mt-1">You find on AliExpress. Agent matches SAME by photo on 1688 + Ships + Clears + Delivers to {city}. One payment.</p>
               {data.shippingAdvice && <p className="text-[11px] text-blue-800 bg-blue-50 p-2 rounded-lg mt-2">{data.shippingAdvice} • To {city}.</p>}
               {data.agents?.map((a: any, i: number) => {
                 const aliLink = getAliExpressLink(q);
                 const agent1688 = getAgent1688Link(best.factory.link, q);
-                const agentMsg = `Hello ${a.name}, NaijaImport Full Service. I am in ${city}, Nigeria. I found product on AliExpress, please find SAME product on 1688 and buy it.\n\nProduct: ${q} - Quality: ${qualityLabel}\nTotal est ₦${best.calc.total.toLocaleString()}\n\n1) AliExpress Link (FIND EXACT product here): ${aliLink}\n2) 1688 Link (BUY SAME product here, cheapest): ${agent1688}\n\nDo EVERYTHING: Buy SAME product on 1688 + Ship + Clear + Deliver to ${city} in ONE price. Confirm ONE TOTAL PRICE per kg + send video of China warehouse + ${city} / Kano shop with your face + send picture of product before you buy.`;
+                const agentMsg = buildExactMatchAgentMsg(q, best.factory.specs || "", qualityLabel, best.calc.total, city, aliLink, agent1688);
                 const chatLink = buildAgentLink(a, agentMsg);
                 return (
                   <div key={i} className="border rounded-xl p-3 mt-3">
@@ -352,7 +424,7 @@ export default function Home() {
                     </div>
                     {a.verificationChecklist && <div className="bg-green-50 p-2 rounded-lg mt-2">{a.verificationChecklist.map((v: string, vi: number) => (<p key={vi} className="text-[11px]">{v}</p>))}</div>}
                     <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">{a.safetyAdvice || a.verifiedNote || "Test with ₦10,000 small order first."}</p>
-                    <a href={chatLink} target="_blank" className="block text-center text-xs bg-green-600 text-white py-2.5 rounded-lg mt-2 font-bold">Chat Agent - Buy SAME on 1688, Deliver To {city}</a>
+                    <a href={chatLink} target="_blank" className="block text-center text-xs bg-green-600 text-white py-2.5 rounded-lg mt-2 font-bold">Chat Agent - Match SAME on 1688, Deliver To {city}</a>
                   </div>
                 );
               })}
@@ -368,7 +440,7 @@ export default function Home() {
               <h3 className="font-black text-base">Import Deals In {city} • Save 70-88%</h3>
               <span className="text-xs text-gray-500">AliExpress Find • 1688 Buy</span>
             </div>
-            <p className="text-xs text-gray-500 px-1">Find product on AliExpress, agent buys SAME product cheaper on 1688.</p>
+            <p className="text-xs text-gray-500 px-1">Find on AliExpress, agent matches SAME by photo on 1688, you confirm before buy.</p>
             <div className="grid grid-cols-2 gap-2.5 mt-2.5">
               {TRENDING.map((p) => (
                 <button key={p.name} onClick={() => search(p.name)} className="bg-white rounded-xl border overflow-hidden text-left">
@@ -388,9 +460,9 @@ export default function Home() {
               ))}
             </div>
             <div className="bg-white rounded-2xl border p-4 mt-4">
-              <p className="font-bold text-sm">How It Works? Find on AliExpress, Buy on 1688</p>
-              <p className="text-xs text-gray-600 mt-1 leading-relaxed">1. You search product, you see it on AliExpress (works in Nigeria).<br />2. You tap "Send To Agent" - Agent gets AliExpress link + 1688 link.<br />3. Agent finds SAME product on 1688 (cheapest) and buys it.<br />4. Agent ships + clears + delivers to {city} in ONE price. You save 70-88%.</p>
-              <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">⚠️ Never pay agent without checking price here first. Ask agent to send picture of SAME product before buying.</p>
+              <p className="font-bold text-sm">How To Make Sure Agent Buys EXACT Product?</p>
+              <p className="text-xs text-gray-600 mt-1 leading-relaxed">1. Find on AliExpress, screenshot photo.<br />2. Agent uploads screenshot to 1688 Camera Search (NOT typing name).<br />3. Agent sends you 1688 photo back.<br />4. You compare: Photo SAME? Specs SAME? Color SAME? Size SAME?<br />5. If ALL 4 YES → Tap YES - Buy. If ANY NO → Tap NO - Find another.</p>
+              <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">⚠️ NEVER let agent buy without sending photo first. If agent buys wrong, you lose money.</p>
             </div>
           </div>
         )}
