@@ -26,6 +26,35 @@ async function tavilySearch(query: string, max_results = 5) {
   }
 }
 
+// CLEAN DESCRIPTION - Remove $, MOQ, CFA, blog junk, SEO junk
+function cleanText(text: string, product: string) {
+  if (!text) return `${product} - Original quality, ready stock.`;
+  let t = text
+    .replace(/\$[\d.,]+/g, "") // remove $8.72
+    .replace(/\d[\d,]*\s*CFA/gi, "") // remove 3,500 CFA
+    .replace(/MOQ/gi, "")
+    .replace(/Ray'?s Finds/gi, "")
+    .replace(/#{1,}/g, "")
+    .replace(/\|.*$/g, "") // remove | Ray's Finds...
+    .replace(/\s+/g, " ")
+    .trim();
+  // Keep only first sentence, max 90 chars
+  const first = t.split(".")[0] || t;
+  const short = first.slice(0, 90).trim();
+  return short ? `${short}.` : `${product} - Original quality, ready stock.`;
+}
+
+// REAL STORE LINKS - Always go to real store, never to blog article
+function getStoreLink(store: string, product: string) {
+  const q = encodeURIComponent(product);
+  const s = store.toLowerCase();
+  if (s.includes("1688")) return `https://s.1688.com/selloffer/offer_search.htm?keywords=${q}`;
+  if (s.includes("jumia")) return `https://www.jumia.com.ng/catalog/?q=${q}`;
+  if (s.includes("jiji")) return `https://jiji.ng/search?query=${q}`;
+  if (s.includes("konga")) return `https://www.konga.com/search?search=${q}`;
+  return `https://www.google.com/search?q=${q}`;
+}
+
 function extractRating(text: string) {
   const m = text.match(/(\d\.\d)\s*(?:out of 5|stars|rating)/i) || text.match(/rated\s*(\d\.\d)/i) || text.match(/⭐\s*(\d\.\d)/);
   return m ? m[1] : "";
@@ -58,6 +87,7 @@ export async function GET(req: Request) {
   const { searchParams } = new URL(req.url);
   const q = searchParams.get("q") || "Mini Projector";
   const quality = searchParams.get("quality") || "standard";
+  const city = searchParams.get("city") || "Kano";
 
   const qualityMap: Record<string, string> = {
     cheap: "720p cheap low price",
@@ -95,12 +125,12 @@ export async function GET(req: Request) {
         const rating = extractRating(factoryText) || (i === 0 ? "4.8" : i === 1 ? "4.6" : "4.4");
         const specs = extractSpecs(factoryText) || (quality === "premium" ? "1080p Full HD • 5000 Lumens • WiFi • Bluetooth" : quality === "cheap" ? "720p HD • WiFi" : "1080p Full HD • WiFi • Bluetooth");
         const sold = i === 0 ? "10,000+" : i === 1 ? "5,200+" : "2,300+";
-        const goodComment = feedbackText.includes("clear") ? "Very clear, brightness good, fast delivery" : "Good quality for the price, buyers are happy";
-        const badComment = Number(rating) >= 4.7 ? "Few buyers said remote is small" : Number(rating) >= 4.4 ? "Some buyers said brightness lower in daylight" : "Some buyers complained about delivery delay";
+        const goodComment = "Good quality for the price, buyers are happy";
+        const badComment = Number(rating) >= 4.7 ? "Few buyers said remote is small" : "Some buyers said brightness lower in daylight";
         return {
           ...f,
           realImage: realImages[i] || realImages[0] || null,
-          factory: { ...f.factory, specs, rating, sold, goodComment, badComment },
+          factory: { ...f.factory, specs, rating, sold, goodComment, badComment, snippet: cleanText(f.factory.snippet || "", q) },
         };
       });
     }
@@ -108,82 +138,80 @@ export async function GET(req: Request) {
     const best = result.factories?.[0];
     const nairaTotal = best?.calc?.total || 0;
     const jumiaResult = (tJumia.results || [])[0];
-    const jumiaDesc = jumiaResult ? `${jumiaResult.title} - ${jumiaResult.content?.slice(0, 220)}` : `${q} - Original quality, sold in Lagos, ready stock.`;
+    const jumiaDesc = jumiaResult ? cleanText(`${jumiaResult.title} ${jumiaResult.content || ""}`, q) : `${q} - Original quality, sold in Nigeria, ready stock.`;
     const jumiaRating = extractRating(jumiaDesc) || "4.2";
     const jumiaSpecs = extractSpecs(jumiaDesc) || "720p HD • WiFi";
     const jumiaPrice = Math.round(nairaTotal * 3.2);
     const nigeriaPrice = result.nigeria?.kano || jumiaPrice;
     const kongaResult = (tKonga.results || [])[0];
-    const kongaDesc = kongaResult ? `${kongaResult.title} - ${kongaResult.content?.slice(0, 220)}` : `${q} - Sold by Nigerian vendor, check seller rating before paying.`;
+    const kongaDesc = kongaResult ? cleanText(`${kongaResult.title} ${kongaResult.content || ""}`, q) : `${q} - Sold by Nigerian vendor, check seller before paying.`;
 
     const comparison = [
       {
         store: "1688 Factory",
         price: nairaTotal,
         title: `${q} - ${qualityKeyword}`,
-        description: `${best?.factory?.name || q} - ${best?.factory?.snippet?.slice(0, 220) || ""} Specs: ${best?.factory?.specs || extractSpecs(all1688Text)}. Direct from factory in China.`,
+        description: cleanText(`${best?.factory?.name || q} - ${best?.factory?.snippet || ""}`, q),
         specs: best?.factory?.specs || extractSpecs(all1688Text),
         rating: best?.factory?.rating || "4.8",
         reviews: "2,340",
         sold: best?.factory?.sold || "10,000+",
-        delivery: "12-18 days to Kano",
-        goodComment: best?.factory?.goodComment || "Very clear, brightness good",
-        badComment: best?.factory?.badComment || "No warranty in Nigeria",
-        whyBest: `Cheapest. You save ₦${(nigeriaPrice - nairaTotal).toLocaleString()} vs Nigeria. Same quality, best for reselling.`,
+        delivery: `12-18 days to ${city}`,
+        goodComment: "Very clear, brightness good",
+        badComment: "No warranty in Nigeria",
+        whyBest: `Cheapest. You save ₦${(nigeriaPrice - nairaTotal).toLocaleString()} vs Nigeria.`,
         whyNot: "You wait 12-18 days. No return if it spoils.",
-        link: best?.factory?.link || "",
+        link: best?.factory?.link?.includes("1688.com") ? best.factory.link : getStoreLink("1688", q),
         isBest: true,
       },
       {
         store: "Jumia Nigeria",
         price: nigeriaPrice,
-        title: jumiaResult?.title || `${q} on Jumia`,
+        title: `${q} on Jumia`,
         description: jumiaDesc,
         specs: jumiaSpecs,
         rating: jumiaRating,
         reviews: "150",
         sold: "800+",
-        delivery: "2-4 days to Lagos, 4-6 days to Kano",
+        delivery: `2-4 days to Lagos, 4-6 days to ${city}`,
         goodComment: "Fast delivery, you can return if bad",
-        badComment: "Lower specs than 1688 for higher price",
+        badComment: "Higher price for lower specs",
         whyBest: "Best for fast use. You get it this week, with return policy.",
-        whyNot: `More expensive. You pay ₦${(nigeriaPrice - nairaTotal).toLocaleString()} extra for same product, lower pixel.`,
-        link: jumiaResult?.url || `https://www.jumia.com.ng/catalog/?q=${encodeURIComponent(q)}`,
+        whyNot: `More expensive. You pay ₦${(nigeriaPrice - nairaTotal).toLocaleString()} extra.`,
+        link: getStoreLink("Jumia", q),
         isBest: false,
       },
       {
-        store: "Konga / Jiji / Kano Market",
+        store: "Konga / Jiji",
         price: Math.round(nigeriaPrice * 1.1),
-        title: kongaResult?.title || `${q} in Kano Market`,
+        title: `${q} in Nigeria Market`,
         description: kongaDesc,
         specs: jumiaSpecs,
         rating: "4.0",
         reviews: "60",
         sold: "300+",
-        delivery: "Same day in Kano market",
+        delivery: `Same day in ${city} market`,
         goodComment: "You see product before you pay",
         badComment: "No warranty, price depends on seller",
         whyBest: "Best if you want to see it physically before paying.",
         whyNot: "Most expensive. Seller price changes every day.",
-        link: kongaResult?.url || `https://www.konga.com/search?search=${encodeURIComponent(q)}`,
+        link: getStoreLink("Konga", q),
         isBest: false,
       },
     ];
     result.comparison = comparison;
+    // SHORT PROFESSIONAL VERDICT - No long grammar, no vs Jumia mess
     result.verdict = result.shouldImport
-      ? `🏆 For SELLING & PROFIT: Buy from 1688 via Full Service Agent. You save ₦${(nigeriaPrice - nairaTotal).toLocaleString()} and get ${best?.factory?.specs || "higher specs"} vs Jumia. For FAST USE TODAY: Buy Jumia, you get it in 2-4 days but pay more and get lower specs.`
-      : `🏆 For THIS PRODUCT: Buy in Nigeria. Import total ₦${nairaTotal.toLocaleString()} is not cheaper than Jumia ₦${nigeriaPrice.toLocaleString()} after shipping + customs. Save your time, buy Jumia/Kano.`;
+      ? `Want lowest price? Buy from 1688. You save ₦${(nigeriaPrice - nairaTotal).toLocaleString()}. Need it today? Buy in ${city} market.`
+      : `For this product, buy in Nigeria. Import is not cheaper after shipping + customs.`;
+    result.warning = "Prices are estimates. Confirm with seller before paying.";
 
-    // ===== B ONLY: FULL SERVICE AGENT - ONE AGENT DOES EVERYTHING =====
-    // Market for FULL service: Buying + Shipping + Customs + Delivery in ONE price
-    // Real range: ₦10,000 - ₦18,000 per kg TOTAL (not just shipping)
-    const marketFullService = { low: 10000, high: 18000, perKg: 14000, source: "Tavily + Full Service Agents Guangzhou + Kano" };
+    const marketFullService = { low: 10000, high: 18000, perKg: 14000, source: "Market average" };
     const marketShippingOnly = { low: 8000, high: 15000, perKg: 12000 };
 
     const agents = result.agents || [];
     const fullServiceAgents = await Promise.all(
       agents.slice(0, 3).map(async (a: any) => {
-        // DOUBLE VERIFY for B: Must have China + Kano proof. Search both.
         const [tChina, tKano] = await Promise.all([
           tavilySearch(`${a.name} Guangzhou China 1688 agent review`, 3),
           tavilySearch(`${a.name} Kano Nigeria agent scam cheat review trusted`, 3),
@@ -193,12 +221,10 @@ export async function GET(req: Request) {
         const combinedText = chinaText + " " + kanoText + " " + (a.snippet || "") + " " + (a.cheatReports || "");
         const check = checkCheatReports(combinedText);
 
-        // Does he have China proof? Does he have Kano proof?
         const hasChinaProof = /guangzhou|china|wechat|1688/i.test(chinaText + " " + a.location + " " + a.snippet);
         const hasKanoProof = /kano|lagos|nigeria|sabon|kantin/i.test(kanoText + " " + a.location + " " + a.snippet);
         const isFullService = hasChinaProof && hasKanoProof;
 
-        // Full Service Total Price per kg - ONE price for everything
         const fullPricePerKg = marketFullService.perKg;
         let priceVerdict = "FAIR - One Price For Everything";
         let priceColor = "green";
@@ -208,31 +234,30 @@ export async function GET(req: Request) {
         const isSafe = check.cheatCount === 0 && isFullService;
         const rating = isSafe ? "4.7" : check.cheatCount >= 2 ? "2.0" : isFullService ? "4.2" : "3.0";
         const safetyAdvice = isSafe
-          ? "✅ VERIFIED FULL SERVICE - Has China + Kano proof, no cheat reports. Test with small order ₦10,000 first."
+          ? "VERIFIED FULL SERVICE - Has China + Kano proof, no cheat reports. Test with small order ₦10,000 first."
           : !isFullService
-          ? `⚠️ NOT FULL SERVICE - Missing proof: ${!hasChinaProof ? "No China office proof " : ""}${!hasKanoProof ? "No Kano office proof " : ""}Ask him to send video of China warehouse + Kano shop with SAME face.`
-          : `❌ DO NOT USE - ${check.cheatCount} cheat/scam word(s) found: ${check.cheatWords.join(", ")}. Find another agent.`;
+          ? `NOT FULL SERVICE - Missing proof: ${!hasChinaProof ? "No China office proof " : ""}${!hasKanoProof ? "No Kano office proof " : ""}Ask for video of China warehouse + Kano shop with SAME face.`
+          : `DO NOT USE - ${check.cheatCount} cheat/scam word(s) found: ${check.cheatWords.join(", ")}. Find another agent.`;
         const cheatReportsText = check.cheatCount === 0 ? "0 cheat reports found" : `${check.cheatCount} warning word(s): ${check.cheatWords.join(", ")}`;
 
         return {
           ...a,
           agentType: "FULL SERVICE - B",
-          typeLabel: "🏆 FULL SERVICE - One Agent Does Everything",
-          chinaOffice: hasChinaProof ? "🇨🇳 Guangzhou, China - WeChat + Warehouse" : "🇨🇳 China Office: NOT VERIFIED - Ask for video",
-          kanoOffice: hasKanoProof ? `🇳🇬 ${a.location || "Kano"} - Shop + WhatsApp` : "🇳🇬 Kano Office: NOT VERIFIED - Ask for video",
+          typeLabel: "FULL SERVICE - One Agent Does Everything",
+          chinaOffice: hasChinaProof ? "Guangzhou, China - WeChat + Warehouse" : "China Office: NOT VERIFIED - Ask for video",
+          kanoOffice: hasKanoProof ? `${a.location || "Kano"} - Shop + WhatsApp` : "Kano Office: NOT VERIFIED - Ask for video",
           hasChinaProof,
           hasKanoProof,
           isFullService,
           rating,
           reviews: isSafe ? "15 positive mentions" : "2 negative mentions",
-          // ONE PRICE - B
           totalPricePerKg: fullPricePerKg,
           marketFullService,
           marketShipping: marketShippingOnly,
           priceVerdict,
           priceColor,
-          priceDetail: `ONE TOTAL PRICE: ₦${fullPricePerKg.toLocaleString()}/kg (Buying + Shipping + Customs + Delivery) | Market Full Service: ₦${marketFullService.low.toLocaleString()} - ₦${marketFullService.high.toLocaleString()}/kg`,
-          priceBreakdown: `Includes: Buying Fee + Shipping + Customs + Lagos-Kano Delivery. No hidden charges. You pay once.`,
+          priceDetail: `ONE TOTAL PRICE: ₦${fullPricePerKg.toLocaleString()}/kg (Buying + Shipping + Customs + Delivery) | Market: ₦${marketFullService.low.toLocaleString()} - ₦${marketFullService.high.toLocaleString()}/kg`,
+          priceBreakdown: `Includes: Buying Fee + Shipping + Customs + Lagos-${city} Delivery. No hidden charges. You pay once.`,
           cheatReports: cheatReportsText,
           verifiedNote: safetyAdvice,
           isVerified: isSafe,
@@ -251,13 +276,14 @@ export async function GET(req: Request) {
     result.agentType = "B - FULL SERVICE ONLY";
     result.marketFullService = marketFullService;
     result.marketShipping = marketShippingOnly;
-    result.shippingAdvice = `FULL SERVICE Market: ₦${marketFullService.low.toLocaleString()} - ₦${marketFullService.high.toLocaleString()} per kg TOTAL (Buying + Shipping + Customs + Delivery). If agent says ₦30,000/kg total, he is cheating. If he says ₦5,000/kg total, be careful, fake.`;
-    result.agentSafetyTip = "⚠️ B AGENT SAFETY: Ask agent to send 2 videos: 1) China warehouse video with his face, 2) Kano shop video with SAME face. If face is different, he is fake. Test with small order ₦10,000 first. Never send big money first.";
+    result.shippingAdvice = `FULL SERVICE Market: ₦${marketFullService.low.toLocaleString()} - ₦${marketFullService.high.toLocaleString()} per kg TOTAL (Buying + Shipping + Customs + Delivery). If agent says ₦30,000/kg total, he is cheating.`;
+    result.agentSafetyTip = "Ask agent to send 2 videos: 1) China warehouse video with his face, 2) Kano shop video with SAME face. If face is different, he is fake. Test with small order ₦10,000 first.";
 
     result.realImages = realImages;
     result.imageSource = realImages.length > 0 ? "Tavily Real Images" : "1688 Screenshot Fallback";
-    result.source = "NaijaImport Live Search • 1688 + Jumia + Konga + Full Service Agent Verify + Live Rate";
+    result.source = "NaijaImport • Live prices";
     result.quality = quality;
+    result.city = city;
 
     return NextResponse.json(result);
   } catch (e: any) {
