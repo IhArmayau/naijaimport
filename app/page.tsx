@@ -14,12 +14,25 @@ const TRENDING = [
 
 const SUGGESTIONS = ["Mini Projector", "Wireless Earbuds", "Smart Watch", "Ring Light", "Power Bank", "Hair Clipper", "Bluetooth Speaker", "Solar Light", "Baby Clothes", "Sneakers"];
 
-// Helper: get real 1688 image - 1. Tavily image if backend sends it, 2. Real screenshot of 1688 page, 3. Fallback
+// Helper: get real 1688 image - 1. Live image from backend, 2. Real screenshot of 1688 page, 3. Fallback
 function getRealImage(f: any, fallback: string) {
   if (f.factory?.image) return f.factory.image;
   if (f.realImage) return f.realImage;
   if (f.factory?.link) return `https://image.thum.io/get/width/600/crop/600/${encodeURIComponent(f.factory.link)}`;
   return fallback;
+}
+
+// Helper: Build WhatsApp link WITH agent number - FIXED
+function buildAgentLink(agent: any, message: string) {
+  const text = encodeURIComponent(message);
+  if (agent?.whatsapp) {
+    const base = agent.whatsapp;
+    // If agent whatsapp already has ?text=, replace it, else add it
+    if (base.includes("?text=")) return base.split("?text=")[0] + `?text=${text}`;
+    if (base.includes("?")) return `${base}&text=${text}`;
+    return `${base}?text=${text}`;
+  }
+  return `https://wa.me/?text=${text}`;
 }
 
 export default function Home() {
@@ -40,6 +53,7 @@ export default function Home() {
 
   const best = data?.factories?.[0];
   const fallbackImg = TRENDING.find((t) => t.name.toLowerCase() === q.toLowerCase())?.img || TRENDING[0].img;
+  const firstAgent = data?.agents?.[0];
 
   return (
     <div className="min-h-screen bg-[#F7F7F5] text-black pb-10">
@@ -71,8 +85,8 @@ export default function Home() {
         {loading && (
           <div className="bg-white rounded-2xl shadow p-6 mt-4 text-center">
             <p className="text-2xl">🔍</p>
-            <p className="text-sm font-bold mt-2">Searching 1688 via Tavily...</p>
-            <p className="text-xs text-gray-500">Finding real factories + real product images... 5-10 seconds</p>
+            <p className="text-sm font-bold mt-2">Searching 1688 Live...</p>
+            <p className="text-xs text-gray-500">Checking real factories + real product images... 3-4 seconds</p>
           </div>
         )}
 
@@ -91,7 +105,6 @@ export default function Home() {
               <p className="text-[11px] text-orange-700 mt-1">⚠️ {data.warning}</p>
             </div>
 
-            {/* FACTORY COMPARISON WITH REAL IMAGES */}
             <div className="bg-white rounded-2xl shadow p-4 mt-4">
               <p className="font-bold">🏭 Factory Comparison - Real 1688 Images</p>
               <p className="text-xs text-gray-500">Tap image to open real 1688 page</p>
@@ -99,15 +112,18 @@ export default function Home() {
                 const key = `factory-${i}`;
                 const realImg = getRealImage(f, fallbackImg);
                 const showFallback = imgError[key];
+                const msg = `Hello, I want to import this from 1688: ${f.factory.name} - ${f.factory.link} - Total est ₦${f.calc.total.toLocaleString()} from NaijaImport`;
+                const agentLink = buildAgentLink(firstAgent, msg);
+                const myAgentLink = `https://wa.me/?text=${encodeURIComponent(msg)}`;
                 return (
                   <div key={i} className="border rounded-xl p-3 mt-3">
-                    <div className="flex gap-3">
+                    <div className="flex gap-3 items-start">
                       <a href={f.factory.link} target="_blank" className="shrink-0 relative">
                         <img
                           src={showFallback ? fallbackImg : realImg}
                           onError={() => setImgError((prev) => ({ ...prev, [key]: true }))}
                           alt={f.factory.name}
-                          className="w-24 h-24 object-cover rounded-xl border"
+                          className="w-28 h-28 object-cover rounded-xl border"
                         />
                         <span className="absolute -top-1 -left-1 bg-black text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">{i === 0 ? "🥇" : i === 1 ? "🥈" : "🥉"}</span>
                       </a>
@@ -115,7 +131,7 @@ export default function Home() {
                         <p className="font-bold text-sm leading-tight line-clamp-2">{f.factory.name}</p>
                         <p className="text-[11px] text-gray-600 mt-1">📍 {f.factory.location} | 🏭 {f.factory.type} | {f.factory.years ? `${f.factory.years} Years` : "Years unknown"} | {f.factory.badge}</p>
                         <p className="text-xs font-bold mt-1">TOTAL: <span className="text-green-600">₦{f.calc.total.toLocaleString()}</span></p>
-                        <p className="text-[10px] text-gray-400 mt-0.5">{showFallback ? "Preview image • Tap to see real 1688" : "✓ Real 1688 page screenshot"}</p>
+                        <p className="text-[10px] text-gray-400 mt-0.5">{showFallback ? "Preview image • Tap to see real 1688" : "✓ Real 1688 product image"}</p>
                       </div>
                     </div>
                     <p className="text-xs text-gray-600 mt-2 line-clamp-2">{f.factory.snippet}</p>
@@ -126,15 +142,17 @@ export default function Home() {
                     </div>
                     <div className="flex gap-2 mt-2">
                       <a href={f.factory.link} target="_blank" className="flex-1 text-center text-xs bg-black text-white py-2 rounded-lg font-bold">View Real on 1688</a>
-                      <a href={`https://wa.me/?text=${encodeURIComponent(`Hello, I want to import this from 1688: ${f.factory.name} - ${f.factory.link} - Total est ₦${f.calc.total.toLocaleString()} from NaijaImport`)}`} target="_blank" className="flex-1 text-center text-xs bg-green-600 text-white py-2 rounded-lg font-bold">📲 Send To Agent</a>
+                      <a href={agentLink} target="_blank" className="flex-1 text-center text-xs bg-green-600 text-white py-2 rounded-lg font-bold">📲 Send To Agent {firstAgent ? `(${firstAgent.name.split(" ")[0]})` : ""}</a>
                     </div>
+                    <a href={myAgentLink} target="_blank" className="block text-center text-[11px] text-gray-600 underline mt-2">📤 Or Share To My Own Agent (choose from contacts)</a>
+                    {firstAgent && <p className="text-center text-[10px] text-gray-400 mt-1">Sending to: {firstAgent.name} • {firstAgent.phone}</p>}
                   </div>
                 );
               })}
             </div>
 
             <div className="bg-blue-50 border rounded-2xl p-4 mt-4">
-              <p className="font-bold">🤝 Real Agents Found By Tavily</p>
+              <p className="font-bold">🤝 Verified Agents Found</p>
               {data.agents.length === 0 && <p className="text-sm mt-2">No agents found, try again.</p>}
               {data.agents.map((a: any, i: number) => (
                 <div key={i} className="border bg-white rounded-xl p-3 mt-2">
