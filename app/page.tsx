@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 
 const TRENDING = [
-  { name: "Mini Projector", img: "https://images.unsplash.com/photo-1478720568477-152d9b164e26?w=500&q=80", kano: 85000, importPrice: 9946, rating: "4.8", reviews: "2,340", tag: "-88%", icon: "📽️", stock: "In Stock" },
+  { name: "Mini Projector", img: "https://images.unsplash.com/photo-1593359677879-a4bb92f829d1?w=500&q=80", kano: 85000, importPrice: 9946, rating: "4.8", reviews: "2,340", tag: "-88%", icon: "📽️", stock: "In Stock" },
   { name: "Wireless Earbuds", img: "https://images.unsplash.com/photo-1606220945770-b5b6c2c55bf1?w=500&q=80", kano: 18000, importPrice: 4200, rating: "4.6", reviews: "1,120", tag: "-77%", icon: "🎧", stock: "In Stock" },
   { name: "Smart Watch", img: "https://images.unsplash.com/photo-1579586337278-3befd40fd17a?w=500&q=80", kano: 35000, importPrice: 8900, rating: "4.7", reviews: "980", tag: "-75%", icon: "⌚", stock: "In Stock" },
   { name: "Ring Light", img: "https://images.unsplash.com/photo-1598550476439-6847785fcea6?w=500&q=80", kano: 22000, importPrice: 5400, rating: "4.5", reviews: "640", tag: "-75%", icon: "💡", stock: "In Stock" },
@@ -23,8 +23,8 @@ const CATEGORIES = [
   { name: "Solar", icon: "☀️", query: "Solar Light" },
 ];
 
-// CITIES - Kano is default because it's YOUR city, but user can change
-const CITIES = ["Kano", "Lagos", "Abuja", "Kaduna", "Port Harcourt", "Ibadan", "Enugu", "Katsina"];
+// CITIES - Kano is default, Taraba added
+const CITIES = ["Kano", "Lagos", "Abuja", "Kaduna", "Port Harcourt", "Ibadan", "Enugu", "Katsina", "Taraba"];
 
 function getQualities(productName: string) {
   const n = (productName || "").toLowerCase();
@@ -91,7 +91,7 @@ function buildAgentLink(agent: any, message: string) {
 export default function Home() {
   const [q, setQ] = useState("");
   const [quality, setQuality] = useState("standard");
-  const [city, setCity] = useState("Kano"); // YOUR CITY IS DEFAULT
+  const [city, setCity] = useState("Kano");
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(false);
   const [imgError, setImgError] = useState<Record<string, boolean>>({});
@@ -142,7 +142,6 @@ export default function Home() {
               <span className="bg-green-100 text-green-700 text-[11px] font-bold px-2 py-1 rounded-full">LIVE • 1688</span>
             </div>
           </div>
-          {/* CITY SELECTOR - Kano default, but for all Nigeria */}
           <div className="flex gap-1.5 mt-2.5 overflow-x-auto pb-1">
             {CITIES.map((c) => (
               <button key={c} onClick={() => setCity(c)} className={`whitespace-nowrap text-[11px] px-3 py-1.5 rounded-full font-bold shrink-0 ${city === c ? "bg-black text-white" : "bg-gray-100 text-gray-700"}`}>
@@ -367,7 +366,7 @@ export default function Home() {
             </div>
             <div className="bg-white rounded-2xl border p-4 mt-4">
               <p className="font-bold text-sm">Why NaijaImport? For All Nigeria, Home Is Kano</p>
-              <p className="text-xs text-gray-600 mt-1 leading-relaxed">Jumia sells you in Nigeria. We show you factory price in China + specs + rating + Full Agent who buys + ships + clears + delivers to {city} in ONE price. You save 70-88%. Kano is our home, but we deliver to Lagos, Abuja, Kaduna, PH, Ibadan, Enugu - All Nigeria.</p>
+              <p className="text-xs text-gray-600 mt-1 leading-relaxed">Jumia sells you in Nigeria. We show you factory price in China + specs + rating + Full Agent who buys + ships + clears + delivers to {city} in ONE price. You save 70-88%. Kano is our home, but we deliver to Lagos, Abuja, Kaduna, PH, Ibadan, Enugu, Taraba - All Nigeria.</p>
               <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">⚠️ Never pay agent without checking 1688 price here first.</p>
             </div>
           </div>
