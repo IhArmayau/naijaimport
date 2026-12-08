@@ -76,11 +76,11 @@ function getRealImage(f: any, fallback: string) {
   return fallback;
 }
 
-// REAL STORE LINKS - Goes directly to Jumia / Jiji / 1688 search, not blog
+// REAL STORE LINKS - 1688 -> Alibaba English (s.1688.com loses keyword, shows old history)
 function getStoreLink(store: string, productName: string) {
   const q = encodeURIComponent(productName);
   const s = (store || "").toLowerCase();
-  if (s.includes("1688")) return `https://s.1688.com/selloffer/offer_search.htm?keywords=${q}`;
+  if (s.includes("1688")) return `https://www.alibaba.com/trade/search?searchText=${q}`;
   if (s.includes("jumia")) return `https://www.jumia.com.ng/catalog/?q=${q}`;
   if (s.includes("jiji")) return `https://jiji.ng/search?query=${q}`;
   if (s.includes("konga")) return `https://www.konga.com/search?search=${q}`;
@@ -244,18 +244,22 @@ export default function Home() {
               </div>
               <p className="text-[11px] text-gray-500">1688 Total (Factory + Shipping + Customs + Full Agent) • {city} Price: ₦{data.nigeria.kano.toLocaleString()} • Save: <span className="text-green-600 font-bold">₦{data.saveVsKano.toLocaleString()}</span></p>
               <p className="text-[11px] text-gray-500 mt-1">Delivering to {city} • 1 Yuan = ₦{data.rate}</p>
-              <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">⚠️ Prices are estimates. Confirm with seller before paying.</p>
+              <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">⚠️ Prices are estimates. Confirm with seller before paying. Jumia prices change daily with sales.</p>
             </div>
 
             {comparison.length > 0 && (
               <div className="bg-white rounded-2xl border p-4 mt-3">
                 <p className="font-bold">Compare Prices</p>
                 <p className="text-xs text-gray-500">Same product, different stores. Best price is highlighted.</p>
+                <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">⚠️ 1688 price is calculated. Jumia / Konga prices are estimates - Tap "View on Jumia" to see live price, it may be lower or higher.</p>
                 {comparison.map((c: any, i: number) => (
                   <div key={i} className={`border rounded-xl p-3 mt-3 ${c.isBest ? "border-green-500 bg-green-50" : ""}`}>
                     <div className="flex justify-between items-start gap-2">
                       <p className="font-bold text-sm">{c.store} {c.isBest ? "• BEST PRICE" : ""}</p>
-                      <p className="font-black text-base shrink-0">₦{c.price?.toLocaleString?.() || c.price}</p>
+                      <div className="text-right shrink-0">
+                        <p className="font-black text-base">₦{c.price?.toLocaleString?.() || c.price}</p>
+                        {c.priceLabel && <p className={`text-[10px] font-bold ${c.isEstimate ? "text-orange-600" : "text-green-600"}`}>{c.priceLabel}</p>}
+                      </div>
                     </div>
                     <div className="flex flex-wrap gap-1.5 mt-2 text-[11px]">
                       {c.rating && <span className="bg-yellow-100 px-2 py-0.5 rounded-full font-bold">⭐ {c.rating}</span>}
@@ -267,7 +271,7 @@ export default function Home() {
                     <a href={getStoreLink(c.store, q)} target="_blank" className="block text-center text-xs bg-black text-white py-2 rounded-lg mt-2 font-bold">View on {c.store} →</a>
                   </div>
                 ))}
-                <div className="bg-black text-white rounded-xl p-3 mt-3"><p className="font-bold text-sm">Our Advice</p><p className="text-xs mt-1 leading-relaxed">Want lowest price? Buy from 1688. Need it today? Buy in {city} market.</p></div>
+                {verdict && <div className="bg-black text-white rounded-xl p-3 mt-3"><p className="font-bold text-sm">Our Advice</p><p className="text-xs mt-1 leading-relaxed">{verdict}</p></div>}
               </div>
             )}
 
@@ -278,7 +282,7 @@ export default function Home() {
                 const key = `factory-${i}`;
                 const realImg = getRealImage(f, fallbackImg);
                 const showFallback = imgError[key];
-                const factoryLink = f.factory.link?.includes("1688.com") ? f.factory.link : getStoreLink("1688", q);
+                const factoryLink = (f.factory.link?.includes("1688.com") || f.factory.link?.includes("alibaba.com")) ? f.factory.link : getStoreLink("1688", q);
                 const msg = `Hello, NaijaImport Full Service (Option B). I am in ${city}, Nigeria. I want to import: ${f.factory.name} - ${factoryLink} - Total est ₦${f.calc.total.toLocaleString()} - Quality: ${qualityLabel} - Specs: ${f.factory.specs || ""} - Please buy + ship + clear + deliver to ${city} in ONE price. No hidden charges.`;
                 const agentLink = buildAgentLink(firstAgent, msg);
                 const myAgentLink = `https://wa.me/?text=${encodeURIComponent(msg)}`;
