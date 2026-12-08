@@ -25,6 +25,21 @@ const CATEGORIES = [
 
 const CITIES = ["Kano", "Lagos", "Abuja", "Kaduna", "Port Harcourt", "Ibadan", "Enugu", "Katsina", "Taraba"];
 
+// SMART - Clean user typing: earpod/airpod/earphone -> Wireless Earbuds
+function cleanSearchTerm(input: string) {
+  const s = (input || "").toLowerCase().trim();
+  if (s.includes("earpod") || s.includes("airpod") || s.includes("earbud") || s.includes("earphone")) return "Wireless Earbuds";
+  if (s.includes("projector")) return "Mini Projector";
+  if (s.includes("ring light") || s.includes("ringlight")) return "Ring Light";
+  if (s.includes("power bank") || s.includes("powerbank") || s.includes("power")) return "Power Bank 20000mAh";
+  if (s.includes("clipper") || s.includes("shaving") || s.includes("hair")) return "Hair Clipper";
+  if (s.includes("speaker")) return "Bluetooth Speaker";
+  if (s.includes("watch")) return "Smart Watch";
+  if (s.includes("solar")) return "Solar Light";
+  if (s.includes("led") || s.includes("strip")) return "LED Strip Light";
+  return input.trim();
+}
+
 function getQualities(productName: string) {
   const n = (productName || "").toLowerCase();
   if (n.includes("projector")) return [
@@ -76,11 +91,11 @@ function getRealImage(f: any, fallback: string) {
   return fallback;
 }
 
-// REAL STORE LINKS - 1688 in English via Google Translate, NO Alibaba visible
+// SMART 1688 LINKS - Desktop search s.1688.com (actually runs), NOT mobile m.1688.com (loses keyword)
 function getStoreLink(store: string, productName: string) {
   const q = encodeURIComponent(productName);
   const s = (store || "").toLowerCase();
-  // 1688 via Translate: User sees 1688.com in English, keyword filled, no Alibaba
+  // 1688 DESKTOP via Translate: s.1688.com/selloffer/offer_search.htm - Real search, English, keyword filled
   if (s.includes("1688")) return `https://s-1688-com.translate.goog/selloffer/offer_search.htm?keywords=${q}&_x_tr_sl=zh-CN&_x_tr_tl=en&_x_tr_hl=en`;
   if (s.includes("jumia")) return `https://www.jumia.com.ng/catalog/?q=${q}`;
   if (s.includes("jiji")) return `https://jiji.ng/search?query=${q}`;
@@ -90,10 +105,15 @@ function getStoreLink(store: string, productName: string) {
   return `https://www.google.com/search?q=${q}`;
 }
 
-// REAL 1688 LINK FOR AGENT - Agent needs real Chinese 1688, not Translate, to buy cheap
+// BACKUP - Always works, even if 1688 blocks Translate: Google shows only 1688 products with pictures
+function get1688GoogleLink(productName: string) {
+  return `https://www.google.com/search?q=site:1688.com+${encodeURIComponent(productName)}&tbm=isch`;
+}
+
+// REAL 1688 FOR AGENT - Agent needs real Chinese 1688 desktop, not Translate, to buy cheap
 function getAgent1688Link(factoryLink: string | undefined, productName: string) {
   if (factoryLink && factoryLink.includes("1688.com")) return factoryLink;
-  return `https://m.1688.com/search.html?keywords=${encodeURIComponent(productName)}`;
+  return `https://s.1688.com/selloffer/offer_search.htm?keywords=${encodeURIComponent(productName)}`;
 }
 
 function buildAgentLink(agent: any, message: string) {
@@ -134,8 +154,9 @@ export default function Home() {
   const qualityLabel = QUALITIES.find((x) => x.id === quality)?.desc || "";
 
   async function search(query?: string, qualityOverride?: string) {
-    const term = query || q;
-    if (!term) return;
+    const raw = query || q;
+    if (!raw) return;
+    const term = cleanSearchTerm(raw); // SMART: earpod -> Wireless Earbuds
     const ql = qualityOverride || quality;
     setQ(term);
     setLoading(true); setData(null); setImgError({});
@@ -172,7 +193,7 @@ export default function Home() {
           <div className="flex gap-2 mt-2">
             <div className="flex-1 bg-gray-100 rounded-full flex items-center px-4 py-2.5">
               <span className="text-gray-400 text-sm">🔍</span>
-              <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && search()} className="flex-1 outline-none text-sm px-2 text-black bg-transparent min-w-0" placeholder="Search 1688..." />
+              <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && search()} className="flex-1 outline-none text-sm px-2 text-black bg-transparent min-w-0" placeholder="Search 1688... e.g. earpod, projector" />
             </div>
             <button onClick={() => search()} disabled={loading} className="bg-black text-white px-4 py-2.5 rounded-full font-bold text-sm shrink-0 flex items-center gap-1.5">
               {loading ? (<><span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>...</>) : "Search"}
@@ -250,6 +271,7 @@ export default function Home() {
               </div>
               <p className="text-[11px] text-gray-500">1688 Total (Factory + Shipping + Customs + Full Agent) • {city} Price: ₦{data.nigeria.kano.toLocaleString()} • Save: <span className="text-green-600 font-bold">₦{data.saveVsKano.toLocaleString()}</span></p>
               <p className="text-[11px] text-gray-500 mt-1">Delivering to {city} • 1 Yuan = ₦{data.rate}</p>
+              {data.confidence && <p className="text-[11px] font-bold mt-1" style={{ color: data.confidence.color === "green" ? "#16a34a" : data.confidence.color === "yellow" ? "#ca8a04" : "#ea580c" }}>● {data.confidence.label}</p>}
               <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">⚠️ Prices are estimates. Confirm with seller before paying. Jumia prices change daily with sales.</p>
             </div>
 
@@ -257,26 +279,30 @@ export default function Home() {
               <div className="bg-white rounded-2xl border p-4 mt-3">
                 <p className="font-bold">Compare Prices</p>
                 <p className="text-xs text-gray-500">Same product, different stores. Best price is highlighted.</p>
-                <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">⚠️ 1688 price is calculated. Jumia / Konga / Jiji prices are scraped live - Tap "View on" to see live price.</p>
-                {comparison.map((c: any, i: number) => (
-                  <div key={i} className={`border rounded-xl p-3 mt-3 ${c.isBest ? "border-green-500 bg-green-50" : ""}`}>
-                    <div className="flex justify-between items-start gap-2">
-                      <p className="font-bold text-sm">{c.store} {c.isBest ? "• BEST PRICE" : ""}</p>
-                      <div className="text-right shrink-0">
-                        <p className="font-black text-base">₦{c.price?.toLocaleString?.() || c.price}</p>
-                        {c.priceLabel && <p className={`text-[10px] font-bold ${c.isEstimate ? "text-orange-600" : "text-green-600"}`}>{c.priceLabel}</p>}
+                <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">⚠️ 1688 price is calculated. Jumia / Konga / Jiji prices are scraped live - Tap "View on" to see live price. If 1688 shows empty, tap "1688 on Google".</p>
+                {comparison.map((c: any, i: number) => {
+                  const is1688 = c.store.toLowerCase().includes("1688");
+                  return (
+                    <div key={i} className={`border rounded-xl p-3 mt-3 ${c.isBest ? "border-green-500 bg-green-50" : ""}`}>
+                      <div className="flex justify-between items-start gap-2">
+                        <p className="font-bold text-sm">{c.store} {c.isBest ? "• BEST PRICE" : ""}</p>
+                        <div className="text-right shrink-0">
+                          <p className="font-black text-base">₦{c.price?.toLocaleString?.() || c.price}</p>
+                          {c.priceLabel && <p className={`text-[10px] font-bold ${c.isEstimate ? "text-orange-600" : "text-green-600"}`}>{c.priceLabel}</p>}
+                        </div>
                       </div>
+                      <div className="flex flex-wrap gap-1.5 mt-2 text-[11px]">
+                        {c.rating && <span className="bg-yellow-100 px-2 py-0.5 rounded-full font-bold">⭐ {c.rating}</span>}
+                        {c.delivery && <span className="bg-gray-100 px-2 py-0.5 rounded-full">🚚 {c.delivery}</span>}
+                        {c.sold && <span className="bg-blue-100 px-2 py-0.5 rounded-full">Sold: {c.sold}</span>}
+                      </div>
+                      {c.whyBest && <p className="text-xs font-bold mt-2 text-green-700">✅ {c.whyBest}</p>}
+                      {c.whyNot && <p className="text-xs text-gray-600 mt-1">❌ {c.whyNot}</p>}
+                      <a href={getStoreLink(c.store, q)} target="_blank" className="block text-center text-xs bg-black text-white py-2 rounded-lg mt-2 font-bold">View on {c.store} →</a>
+                      {is1688 && <a href={get1688GoogleLink(q)} target="_blank" className="block text-center text-xs bg-gray-100 text-black py-2 rounded-lg mt-2 font-bold border">1688 on Google (Always Works) →</a>}
                     </div>
-                    <div className="flex flex-wrap gap-1.5 mt-2 text-[11px]">
-                      {c.rating && <span className="bg-yellow-100 px-2 py-0.5 rounded-full font-bold">⭐ {c.rating}</span>}
-                      {c.delivery && <span className="bg-gray-100 px-2 py-0.5 rounded-full">🚚 {c.delivery}</span>}
-                      {c.sold && <span className="bg-blue-100 px-2 py-0.5 rounded-full">Sold: {c.sold}</span>}
-                    </div>
-                    {c.whyBest && <p className="text-xs font-bold mt-2 text-green-700">✅ {c.whyBest}</p>}
-                    {c.whyNot && <p className="text-xs text-gray-600 mt-1">❌ {c.whyNot}</p>}
-                    <a href={getStoreLink(c.store, q)} target="_blank" className="block text-center text-xs bg-black text-white py-2 rounded-lg mt-2 font-bold">View on {c.store} →</a>
-                  </div>
-                ))}
+                  );
+                })}
                 {verdict && <div className="bg-black text-white rounded-xl p-3 mt-3"><p className="font-bold text-sm">Our Advice</p><p className="text-xs mt-1 leading-relaxed">{verdict}</p></div>}
               </div>
             )}
@@ -288,7 +314,6 @@ export default function Home() {
                 const key = `factory-${i}`;
                 const realImg = getRealImage(f, fallbackImg);
                 const showFallback = imgError[key];
-                // TWO LINKS: View = 1688 Translate (English, user sees 1688), Agent = Real 1688 (Chinese, agent buys cheap)
                 const viewLink = getStoreLink("1688", q);
                 const agent1688Link = getAgent1688Link(f.factory.link, q);
                 const factoryLink = viewLink;
@@ -313,7 +338,9 @@ export default function Home() {
                     <div className="text-[11px] mt-2 bg-gray-50 p-2 rounded-lg"><p>Factory ₦{f.calc.factory.toLocaleString()} + Shipping ₦{f.calc.shipping.toLocaleString()} + Customs ₦{f.calc.customs.toLocaleString()} + Agent ₦{f.calc.agentFee.toLocaleString()} + Lagos-{city} ₦{f.calc.lagosToKano.toLocaleString()} + Bank ₦{f.calc.bankCharge.toLocaleString()} = <b>₦{f.calc.total.toLocaleString()}</b></p></div>
                     <div className="flex gap-2 mt-2">
                       <a href={factoryLink} target="_blank" className="flex-1 text-center text-xs bg-black text-white py-2 rounded-lg font-bold">View on 1688</a>
+                      <a href={get1688GoogleLink(q)} target="_blank" className="flex-1 text-center text-xs bg-gray-100 text-black py-2 rounded-lg font-bold border">1688 on Google</a>
                     </div>
+                    <p className="text-[10px] text-gray-500 mt-1">If 1688 shows empty / CAPTCHA, tap "1688 on Google" - It always shows 1688 products.</p>
                     <div className="flex gap-2 mt-2">
                       <a href={agentLink} target="_blank" className="flex-1 text-center text-xs bg-green-600 text-white py-2 rounded-lg font-bold">Send To Full Agent (1688)</a>
                     </div>
