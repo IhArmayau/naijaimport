@@ -2,17 +2,26 @@
 import { useState } from "react";
 
 const TRENDING = [
-  { name: "Mini Projector", img: "https://images.unsplash.com/photo-1593784991095-a205069470b6?w=400&q=80", tag: "🔥 Hot in Kano", kano: "₦85,000" },
-  { name: "Wireless Earbuds", img: "https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=400&q=80", tag: "🔥 Trending", kano: "₦18,000" },
-  { name: "Smart Watch", img: "https://images.unsplash.com/photo-1579586337278-3befd40fd17a?w=400&q=80", tag: "Best Seller", kano: "₦35,000" },
-  { name: "Ring Light", img: "https://images.unsplash.com/photo-1598550476439-6847785fcea6?w=400&q=80", tag: "For Vendors", kano: "₦22,000" },
-  { name: "Power Bank 20000mAh", img: "https://images.unsplash.com/photo-1609091839311-d5365f9ff1c5?w=400&q=80", tag: "Everyday", kano: "₦28,000" },
-  { name: "Hair Clipper", img: "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=400&q=80", tag: "Barbers Buy", kano: "₦25,000" },
-  { name: "Bluetooth Speaker", img: "https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=400&q=80", tag: "Party", kano: "₦30,000" },
-  { name: "LED Strip Light", img: "https://images.unsplash.com/photo-1565538810643-b5bdb714032a?w=400&q=80", tag: "Decor", kano: "₦12,000" },
+  { name: "Mini Projector", img: "https://images.unsplash.com/photo-1593784991095-a205069470b6?w=500&q=80", tag: "HOT", tagColor: "bg-red-100 text-red-700", kano: "₦85,000", icon: "📽️" },
+  { name: "Wireless Earbuds", img: "https://images.unsplash.com/photo-1590658268037-6bf12165a8df?w=500&q=80", tag: "TRENDING", tagColor: "bg-orange-100 text-orange-700", kano: "₦18,000", icon: "🎧" },
+  { name: "Smart Watch", img: "https://images.unsplash.com/photo-1579586337278-3befd40fd17a?w=500&q=80", tag: "BEST SELLER", tagColor: "bg-green-100 text-green-700", kano: "₦35,000", icon: "⌚" },
+  { name: "Ring Light", img: "https://images.unsplash.com/photo-1598550476439-6847785fcea6?w=500&q=80", tag: "FOR VENDORS", tagColor: "bg-blue-100 text-blue-700", kano: "₦22,000", icon: "💡" },
+  { name: "Power Bank 20000mAh", img: "https://images.unsplash.com/photo-1609091839311-d5365f9ff1c5?w=500&q=80", tag: "EVERYDAY", tagColor: "bg-gray-100 text-gray-700", kano: "₦28,000", icon: "🔋" },
+  { name: "Hair Clipper", img: "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?w=500&q=80", tag: "BARBERS BUY", tagColor: "bg-purple-100 text-purple-700", kano: "₦25,000", icon: "✂️" },
+  { name: "Bluetooth Speaker", img: "https://images.unsplash.com/photo-1608043152269-423dbba4e7e1?w=500&q=80", tag: "PARTY", tagColor: "bg-pink-100 text-pink-700", kano: "₦30,000", icon: "🔊" },
+  { name: "LED Strip Light", img: "https://images.unsplash.com/photo-1550684376-efcbd6e3f031?w=500&q=80", tag: "DECOR", tagColor: "bg-yellow-100 text-yellow-700", kano: "₦12,000", icon: "✨" },
 ];
 
-const SUGGESTIONS = ["Mini Projector", "Wireless Earbuds", "Smart Watch", "Ring Light", "Power Bank", "Hair Clipper", "Bluetooth Speaker", "Solar Light", "Baby Clothes", "Sneakers"];
+const SUGGESTIONS = [
+  { name: "Mini Projector", icon: "📽️" },
+  { name: "Wireless Earbuds", icon: "🎧" },
+  { name: "Smart Watch", icon: "⌚" },
+  { name: "Ring Light", icon: "💡" },
+  { name: "Power Bank", icon: "🔋" },
+  { name: "Hair Clipper", icon: "✂️" },
+  { name: "Bluetooth Speaker", icon: "🔊" },
+  { name: "Solar Light", icon: "☀️" },
+];
 
 // Helper: get real 1688 image - 1. Live image from backend, 2. Real screenshot of 1688 page, 3. Fallback
 function getRealImage(f: any, fallback: string) {
@@ -27,7 +36,6 @@ function buildAgentLink(agent: any, message: string) {
   const text = encodeURIComponent(message);
   if (agent?.whatsapp) {
     const base = agent.whatsapp;
-    // If agent whatsapp already has ?text=, replace it, else add it
     if (base.includes("?text=")) return base.split("?text=")[0] + `?text=${text}`;
     if (base.includes("?")) return `${base}&text=${text}`;
     return `${base}?text=${text}`;
@@ -68,25 +76,53 @@ export default function Home() {
       </div>
 
       <div className="max-w-2xl mx-auto px-4">
+        {/* SEARCH */}
         <div className="bg-white rounded-2xl shadow p-4 mt-4">
           <h2 className="font-bold text-lg">What do you want to import?</h2>
           <p className="text-xs text-gray-500 mt-1">We check real 1688 factory price + shipping + customs + agent fee, vs Kano price.</p>
           <div className="flex gap-2 mt-3">
             <input value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === "Enter" && search()} className="flex-1 border border-gray-300 bg-white rounded-xl px-4 py-3 outline-none text-sm" placeholder="e.g. Mini Projector..." />
-            <button onClick={() => search()} className="bg-black text-white px-5 py-3 rounded-xl font-bold text-sm shrink-0">{loading ? "..." : "Search"}</button>
+            <button onClick={() => search()} disabled={loading} className="bg-black text-white px-5 py-3 rounded-xl font-bold text-sm shrink-0 flex items-center gap-2 disabled:opacity-70">
+              {loading ? (
+                <>
+                  <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                  Searching...
+                </>
+              ) : "Search"}
+            </button>
           </div>
-          <div className="flex flex-wrap gap-2 mt-3">
+          {/* PROFESSIONAL SUGGESTIONS - Icon + Short Name, No 🔍 Spam */}
+          <p className="text-[11px] font-bold text-gray-400 mt-4 mb-2 tracking-wide">POPULAR SEARCHES</p>
+          <div className="flex flex-wrap gap-2">
             {SUGGESTIONS.map((s) => (
-              <button key={s} onClick={() => search(s)} className="text-xs bg-gray-100 hover:bg-black hover:text-white px-3 py-1.5 rounded-full font-medium">🔍 {s}</button>
+              <button key={s.name} onClick={() => search(s.name)} className="text-xs bg-white border border-gray-200 shadow-sm hover:bg-black hover:text-white px-3 py-2 rounded-full font-semibold flex items-center gap-1.5 transition">
+                <span>{s.icon}</span> {s.name}
+              </button>
             ))}
           </div>
         </div>
 
+        {/* PROFESSIONAL LOADING - Spinner + Progress + Skeleton */}
         {loading && (
-          <div className="bg-white rounded-2xl shadow p-6 mt-4 text-center">
-            <p className="text-2xl">🔍</p>
-            <p className="text-sm font-bold mt-2">Searching 1688 Live...</p>
-            <p className="text-xs text-gray-500">Checking real factories + real product images... 3-4 seconds</p>
+          <div className="bg-white rounded-2xl shadow p-5 mt-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 bg-black rounded-full flex items-center justify-center shrink-0">
+                <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="font-bold text-sm truncate">Searching 1688 Live for "{q}"...</p>
+                <p className="text-xs text-gray-500">Checking factories • Prices • Agents</p>
+              </div>
+              <span className="text-[10px] bg-green-100 text-green-700 px-2 py-1 rounded-full font-bold animate-pulse shrink-0">LIVE</span>
+            </div>
+            <div className="w-full bg-gray-100 h-2 rounded-full mt-4 overflow-hidden">
+              <div className="h-full bg-green-500 rounded-full animate-pulse" style={{ width: "70%" }}></div>
+            </div>
+            <div className="grid grid-cols-2 gap-3 mt-4">
+              <div className="h-24 bg-gray-100 rounded-xl animate-pulse"></div>
+              <div className="h-24 bg-gray-100 rounded-xl animate-pulse"></div>
+            </div>
+            <p className="text-center text-[11px] text-gray-400 mt-3">Real data takes 3-4 seconds. Please wait...</p>
           </div>
         )}
 
@@ -169,20 +205,24 @@ export default function Home() {
           </div>
         )}
 
+        {/* PROFESSIONAL TRENDING - Bigger Image, Clean Badge */}
         <div className="mt-6">
           <div className="flex justify-between items-center">
-            <h3 className="font-black text-lg">🔥 Trending In Kano</h3>
-            <span className="text-xs text-gray-500">Tap to see real 1688 images</span>
+            <h3 className="font-black text-lg">Trending In Kano</h3>
+            <span className="text-xs text-gray-500">Tap to check price</span>
           </div>
           <p className="text-xs text-gray-500">What mini importers are buying this week</p>
           <div className="grid grid-cols-2 gap-3 mt-3">
             {TRENDING.map((p) => (
-              <button key={p.name} onClick={() => search(p.name)} className="bg-white rounded-2xl shadow overflow-hidden text-left">
-                <img src={p.img} alt={p.name} className="w-full h-28 object-cover" />
+              <button key={p.name} onClick={() => search(p.name)} className="bg-white rounded-2xl shadow overflow-hidden text-left hover:shadow-lg transition">
+                <div className="relative">
+                  <img src={p.img} alt={p.name} className="w-full h-32 object-cover" />
+                  <span className={`absolute top-2 left-2 text-[10px] px-2 py-1 rounded-full font-bold ${p.tagColor}`}>{p.tag}</span>
+                </div>
                 <div className="p-3">
-                  <span className="text-[10px] bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full font-bold">{p.tag}</span>
-                  <p className="font-bold text-sm mt-1 leading-tight">{p.name}</p>
-                  <p className="text-[11px] text-gray-500">Kano: {p.kano} • <span className="text-green-600 font-bold">Check 1688 →</span></p>
+                  <p className="font-bold text-sm leading-tight flex items-center gap-1"><span>{p.icon}</span> {p.name}</p>
+                  <p className="text-[11px] text-gray-500 mt-1">Kano: {p.kano}</p>
+                  <p className="text-[11px] text-green-600 font-bold mt-1">Check 1688 Price →</p>
                 </div>
               </button>
             ))}
