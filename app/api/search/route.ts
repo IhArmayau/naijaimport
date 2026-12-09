@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { calculateProduct } from "@/lib/calculator";
 
-// ============ SMART ENGINE ============
+// ============ CLEAN NAME ============
 function cleanProductName(input: string) {
   const s = (input || "").toLowerCase().trim();
   if (s.includes("earpod") || s.includes("airpod") || s.includes("earbud") || s.includes("earphone")) return "Wireless Earbuds";
@@ -13,38 +13,54 @@ function cleanProductName(input: string) {
   if (s.includes("watch")) return "Smart Watch";
   if (s.includes("solar")) return "Solar Light";
   if (s.includes("led") || s.includes("strip")) return "LED Strip Light";
+  if (s.includes("iphone")) return "iPhone 13";
+  if (s.includes("wig") || s.includes("hair")) return "Human Hair Wig";
+  if (s.includes("abaya") || s.includes("dress") || s.includes("cloth")) return "Abaya Dress";
+  if (s.includes("perfume")) return "Perfume";
   return input.trim();
 }
 
-function smartAverage(prices: (number | null | undefined)[]) {
-  const valid = prices.filter((p): p is number => !!p && p >= 1000 && p <= 200000);
-  if (valid.length === 0) return null;
-  valid.sort((a, b) => a - b);
-  if (valid.length >= 3) valid.pop();
-  if (valid.length >= 2) valid.shift();
-  const avg = Math.round(valid.reduce((a, b) => a + b, 0) / valid.length);
-  return { average: avg, lowest: valid[0], count: valid.length };
+// ===== BEST COUNTRY - Tell user which country is cheapest for this product =====
+function getBestCountry(product: string) {
+  const s = product.toLowerCase();
+  if (s.includes("iphone") || s.includes("phone") || s.includes("perfume") || s.includes("watch") || s.includes("gold")) return { country: "Dubai", reason: "iPhone / Perfume / Watches are cheapest in Dubai (Noon Dubai). Check Dubai first.", site: "Noon Dubai" };
+  if (s.includes("abaya") || s.includes("dress") || s.includes("cloth") || s.includes("shoe") || s.includes("bag")) return { country: "Turkey", reason: "Clothes / Abaya / Shoes are cheapest in Turkey (Trendyol). Check Turkey first.", site: "Trendyol" };
+  if (s.includes("wig") || s.includes("hair")) return { country: "India", reason: "Wigs / Hair are cheapest in India (IndiaMART). Check India first.", site: "IndiaMART" };
+  if (s.includes("sneaker") || s.includes("nike") || s.includes("adidas")) return { country: "USA", reason: "Sneakers / Original brands are cheapest in USA (Amazon USA / eBay USA).", site: "Amazon USA" };
+  if (s.includes("thrift") || s.includes("bale") || s.includes("used")) return { country: "UK", reason: "Thrift / Bales / Used phones are cheapest in UK (eBay UK).", site: "eBay UK" };
+  return { country: "China", reason: "Earbuds / Gadgets / Electronics are cheapest in China (AliExpress / 1688). Check China first.", site: "AliExpress" };
 }
 
-function getConfidence(prices: (number | null | undefined)[]) {
-  const c = prices.filter(p => !!p).length;
-  if (c >= 3) return { label: `High Confidence - ${c} sources agree`, color: "green" };
-  if (c === 2) return { label: `Medium - ${c} sources agree`, color: "yellow" };
-  if (c === 1) return { label: "Low - 1 source only", color: "orange" };
-  return { label: "Estimate - No live source", color: "red" };
+// ===== ALL SITES - ALL COUNTRIES - Sent to frontend, frontend shows them =====
+function getAllSites(product: string) {
+  const q = encodeURIComponent(product);
+  return [
+    { name: "AliExpress", country: "China", type: "China • Import", desc: "Best to FIND product. English, works in Nigeria.", icon: "🛒", color: "bg-red-50 border-red-200", btn: "bg-red-600", link: `https://www.aliexpress.com/wholesale?SearchText=${q}`, badge: "START HERE" },
+    { name: "1688", country: "China", type: "China • Cheapest", desc: "Agent buys SAME cheapest. Agent only, blocks Nigeria.", icon: "🏭", color: "bg-orange-50 border-orange-200", btn: "bg-orange-600", link: `https://s.1688.com/selloffer/offer_search.htm?keywords=${q}`, badge: "AGENT ONLY" },
+    { name: "Taobao", country: "China", type: "China • Fashion", desc: "Clothes, shoes, bags.", icon: "👗", color: "bg-pink-50 border-pink-200", btn: "bg-pink-600", link: `https://s.taobao.com/search?q=${q}`, badge: "FASHION" },
+    { name: "Pinduoduo", country: "China", type: "China • Bulk", desc: "Cheapest bulk, household.", icon: "📦", color: "bg-yellow-50 border-yellow-200", btn: "bg-yellow-600", link: `https://mobile.pinduoduo.com/search_result.html?search_key=${q}`, badge: "BULK" },
+    { name: "Alibaba", country: "China", type: "China • Wholesale", desc: "100+ pieces wholesale.", icon: "🏢", color: "bg-blue-50 border-blue-200", btn: "bg-blue-600", link: `https://www.alibaba.com/trade/search?SearchText=${q}`, badge: "WHOLESALE" },
+    { name: "DHgate", country: "China", type: "China • Wholesale", desc: "Shoes, bags, watches.", icon: "👟", color: "bg-purple-50 border-purple-200", btn: "bg-purple-600", link: `https://www.dhgate.com/wholesale/search.do?searchkey=${q}`, badge: "WHOLESALE" },
+    { name: "Noon Dubai", country: "Dubai", type: "Dubai • Electronics", desc: "Best for phones, electronics, perfumes, watches.", icon: "🇦🇪", color: "bg-amber-50 border-amber-200", btn: "bg-amber-600", link: `https://www.noon.com/search?q=${q}`, badge: "DUBAI BEST" },
+    { name: "Amazon.ae", country: "Dubai", type: "Dubai • Original", desc: "Amazon Dubai. Original products.", icon: "📦", color: "bg-slate-50 border-slate-200", btn: "bg-slate-700", link: `https://www.amazon.ae/s?k=${q}`, badge: "ORIGINAL" },
+    { name: "Dubizzle Dubai", country: "Dubai", type: "Dubai • Market", desc: "Dubai market like Jiji.", icon: "🏷️", color: "bg-cyan-50 border-cyan-200", btn: "bg-cyan-600", link: `https://dubai.dubizzle.com/search?keywords=${q}`, badge: "MARKET" },
+    { name: "Dragon Mart", country: "Dubai", type: "Dubai • Wholesale", desc: "Dubai wholesale market.", icon: "🐉", color: "bg-red-50 border-red-200", btn: "bg-red-700", link: `https://www.google.com/search?q=Dragon+Mart+Dubai+${q}`, badge: "WHOLESALE" },
+    { name: "Trendyol", country: "Turkey", type: "Turkey • Fashion", desc: "Best for clothes, shoes, bags. Cheaper than China for fashion.", icon: "🇹🇷", color: "bg-rose-50 border-rose-200", btn: "bg-rose-600", link: `https://www.trendyol.com/sr?q=${q}`, badge: "FASHION BEST" },
+    { name: "Hepsiburada", country: "Turkey", type: "Turkey • General", desc: "Like Jumia of Turkey.", icon: "🛍️", color: "bg-orange-50 border-orange-200", btn: "bg-orange-500", link: `https://www.hepsiburada.com/ara?q=${q}`, badge: "TURKEY" },
+    { name: "Amazon USA", country: "USA", type: "USA • Original", desc: "Original brands, sneakers, gadgets.", icon: "🇺🇸", color: "bg-blue-50 border-blue-200", btn: "bg-blue-700", link: `https://www.amazon.com/s?k=${q}`, badge: "ORIGINAL" },
+    { name: "eBay USA", country: "USA", type: "USA • Used + New", desc: "Used + new. Cheap phones, watches.", icon: "💰", color: "bg-indigo-50 border-indigo-200", btn: "bg-indigo-600", link: `https://www.ebay.com/sch/i.html?_nkw=${q}`, badge: "CHEAP" },
+    { name: "Walmart USA", country: "USA", type: "USA • Household", desc: "Cheap household.", icon: "🏪", color: "bg-sky-50 border-sky-200", btn: "bg-sky-600", link: `https://www.walmart.com/search?q=${q}`, badge: "HOUSEHOLD" },
+    { name: "Amazon UK", country: "UK", type: "UK • Original", desc: "UK original. Best for thrift / bales.", icon: "🇬🇧", color: "bg-violet-50 border-violet-200", btn: "bg-violet-600", link: `https://www.amazon.co.uk/s?k=${q}`, badge: "UK" },
+    { name: "eBay UK", country: "UK", type: "UK • Used", desc: "UK used, thrift, bales.", icon: "👕", color: "bg-fuchsia-50 border-fuchsia-200", btn: "bg-fuchsia-600", link: `https://www.ebay.co.uk/sch/i.html?_nkw=${q}`, badge: "THRIFT" },
+    { name: "IndiaMART", country: "India", type: "India • Wigs + Wholesale", desc: "Best for wigs, hair, medicine.", icon: "🇮🇳", color: "bg-emerald-50 border-emerald-200", btn: "bg-emerald-600", link: `https://dir.indiamart.com/search.mp?ss=${q}`, badge: "WIGS BEST" },
+    { name: "Jumia", country: "Nigeria", type: "Nigeria • Fast", desc: "Nigeria price. Fast 2-4 days.", icon: "🇳🇬", color: "bg-green-50 border-green-200", btn: "bg-green-600", link: `https://www.jumia.com.ng/catalog/?q=${q}`, badge: "NIGERIA" },
+    { name: "Konga", country: "Nigeria", type: "Nigeria • Fast", desc: "Nigeria price.", icon: "🛍️", color: "bg-emerald-50 border-emerald-200", btn: "bg-emerald-600", link: `https://www.konga.com/search?search=${q}`, badge: "NIGERIA" },
+    { name: "Jiji", country: "Nigeria", type: "Nigeria • Market", desc: "Market / Used price in Kano.", icon: "🏪", color: "bg-lime-50 border-lime-200", btn: "bg-lime-600", link: `https://jiji.ng/search?query=${q}`, badge: "MARKET" },
+    { name: "Slot", country: "Nigeria", type: "Nigeria • Electronics", desc: "Phones, electronics.", icon: "📱", color: "bg-cyan-50 border-cyan-200", btn: "bg-cyan-600", link: `https://slot.ng/?s=${q}`, badge: "ELECTRONICS" },
+  ];
 }
 
-const priceCache = new Map<string, { price: number; lowest: number; time: number }>();
-function getCached(key: string) {
-  const c = priceCache.get(key.toLowerCase());
-  if (c && Date.now() - c.time < 6 * 60 * 60 * 1000) return c;
-  return null;
-}
-function saveCache(key: string, price: number, lowest: number) {
-  priceCache.set(key.toLowerCase(), { price, lowest, time: Date.now() });
-}
-
-// ============ TAVILY ============
+// ============ TAVILY - Search for SPECS + PHOTOS, NOT price ============
 async function tavilySearch(query: string, max_results = 5) {
   try {
     const res = await fetch("https://api.tavily.com/search", {
@@ -60,75 +76,6 @@ async function tavilySearch(query: string, max_results = 5) {
   }
 }
 
-function extractPriceFromTavily(text: string): number | null {
-  if (!text) return null;
-  const matches = [...text.matchAll(/(?:₦|NGN|Naira)([\d,]{3,7})/gi)]
-    .map(m => parseInt(m[1].replace(/,/g, ""), 10))
-    .filter(n => n >= 1000 && n <= 200000);
-  if (matches.length === 0) return null;
-  matches.sort((a, b) => a - b);
-  return matches[Math.floor(matches.length / 2)];
-}
-
-function extractPricesFromHtml(html: string): number[] {
-  if (!html) return [];
-  const found: number[] = [];
-  const push = (n: number) => { if (n >= 500 && n <= 200000) found.push(n); };
-  for (const m of html.matchAll(/(?:₦|&#8358;|&ngn;)\s*([\d,]{3,7})/gi)) push(parseInt(m[1].replace(/,/g, ""), 10));
-  for (const m of html.matchAll(/NGN\s*([\d,]{3,7})/gi)) push(parseInt(m[1].replace(/,/g, ""), 10));
-  for (const m of html.matchAll(/"price"\s*:\s*"?([\d,]{3,7})"?/gi)) push(parseInt(m[1].replace(/,/g, ""), 10));
-  for (const m of html.matchAll(/data-price\s*=\s*["']([\d,]{3,7})["']/gi)) push(parseInt(m[1].replace(/,/g, ""), 10));
-  for (const m of html.matchAll(/\bN\s([\d,]{4,7})\b/g)) push(parseInt(m[1].replace(/,/g, ""), 10));
-  return found;
-}
-
-function avgFromPrices(prices: number[]) {
-  if (prices.length === 0) return null;
-  prices.sort((a, b) => a - b);
-  const cheapest = prices.slice(0, 3);
-  const avg = Math.round(cheapest.reduce((a, b) => a + b, 0) / cheapest.length);
-  return { lowest: cheapest[0], average: avg };
-}
-
-async function getRealJumiaPrice(product: string) {
-  try {
-    const cached = getCached(`jumia-${product}`);
-    if (cached) return { lowest: cached.lowest, average: cached.price };
-    const url = `https://www.jumia.com.ng/catalog/?q=${encodeURIComponent(product)}`;
-    const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36" } });
-    const html = await res.text();
-    const result = avgFromPrices(extractPricesFromHtml(html));
-    if (result) saveCache(`jumia-${product}`, result.average, result.lowest);
-    return result;
-  } catch { return null; }
-}
-
-async function getRealKongaPrice(product: string) {
-  try {
-    const cached = getCached(`konga-${product}`);
-    if (cached) return { lowest: cached.lowest, average: cached.price };
-    const url = `https://www.konga.com/search?search=${encodeURIComponent(product)}`;
-    const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36" } });
-    const html = await res.text();
-    const result = avgFromPrices(extractPricesFromHtml(html));
-    if (result) saveCache(`konga-${product}`, result.average, result.lowest);
-    return result;
-  } catch { return null; }
-}
-
-async function getRealJijiPrice(product: string) {
-  try {
-    const cached = getCached(`jiji-${product}`);
-    if (cached) return { lowest: cached.lowest, average: cached.price };
-    const url = `https://jiji.ng/search?query=${encodeURIComponent(product)}`;
-    const res = await fetch(url, { headers: { "User-Agent": "Mozilla/5.0 (Linux; Android 10) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36" } });
-    const html = await res.text();
-    const result = avgFromPrices(extractPricesFromHtml(html));
-    if (result) saveCache(`jiji-${product}`, result.average, result.lowest);
-    return result;
-  } catch { return null; }
-}
-
 function cleanText(text: string, product: string) {
   if (!text) return `${product} - Original quality, ready stock.`;
   let t = text.replace(/\$[\d.,]+/g, "").replace(/\d[\d,]*\s*CFA/gi, "").replace(/MOQ/gi, "").replace(/Ray'?s Finds/gi, "").replace(/#{1,}/g, "").replace(/\|.*$/g, "").replace(/\s+/g, " ").trim();
@@ -137,24 +84,17 @@ function cleanText(text: string, product: string) {
   return short ? `${short}.` : `${product} - Original quality, ready stock.`;
 }
 
-// ===== CORE: Find on AliExpress, Buy SAME on 1688 =====
-
-// USER FINDS HERE - AliExpress (works in Nigeria, English, no login, pictures)
 function getAliExpressLink(product: string) {
   return `https://www.aliexpress.com/wholesale?SearchText=${encodeURIComponent(product)}`;
 }
-
-// AGENT BUYS HERE - 1688 (cheapest, agent has 1688 App + Chinese IP)
 function getAgent1688Link(factoryLink: string | undefined, product: string) {
   if (factoryLink && factoryLink.includes("1688.com")) return factoryLink;
   return `https://s.1688.com/selloffer/offer_search.htm?keywords=${encodeURIComponent(product)}`;
 }
-
-// Store link - If store is 1688, user sees AliExpress instead (same product, works in Nigeria)
 function getStoreLink(store: string, product: string) {
   const q = encodeURIComponent(product);
   const s = store.toLowerCase();
-  if (s.includes("1688")) return getAliExpressLink(product); // USER FINDS ON ALIEXPRESS
+  if (s.includes("1688")) return getAliExpressLink(product);
   if (s.includes("aliexpress")) return getAliExpressLink(product);
   if (s.includes("jumia")) return `https://www.jumia.com.ng/catalog/?q=${q}`;
   if (s.includes("jiji")) return `https://jiji.ng/search?query=${q}`;
@@ -178,6 +118,8 @@ function extractSpecs(text: string) {
   if (/bluetooth/i.test(text)) parts.push("Bluetooth");
   const mah = text.match(/(\d{4,5})\s*mAh/i);
   if (mah) parts.push(`${mah[1]}mAh`);
+  if (/anc|noise cancelling/i.test(text)) parts.push("ANC");
+  if (/human hair|virgin hair/i.test(text)) parts.push("Human Hair");
   return parts.join(" • ") || "Specs in description";
 }
 
@@ -185,9 +127,22 @@ function checkCheatReports(text: string) {
   const lower = text.toLowerCase();
   const badWords = ["scam", "cheat", "fraud", "419", "disappeared", "did not deliver", "took my money", "fake agent", "stole"];
   const found = badWords.filter((w) => lower.includes(w));
-  const goodWords = ["trusted", "reliable", "delivered", "good agent", "recommended", "honest"];
-  const goodFound = goodWords.filter((w) => lower.includes(w));
-  return { cheatCount: found.length, cheatWords: found, goodCount: goodFound.length };
+  return { cheatCount: found.length, cheatWords: found };
+}
+
+// TRUST SCORE - Frontend shows bar 0-100
+function calcTrustScore(a: any, hasChinaProof: boolean, hasKanoProof: boolean, cheatCount: number, isFullService: boolean) {
+  let score = 50;
+  if (isFullService) score += 20;
+  if (hasChinaProof) score += 10;
+  if (hasKanoProof) score += 10;
+  if (cheatCount === 0) score += 10;
+  if (cheatCount >= 2) score -= 30;
+  if (cheatCount === 1) score -= 10;
+  if (score > 100) score = 100;
+  if (score < 0) score = 0;
+  const label = score >= 85 ? "HIGHLY TRUSTED ✅" : score >= 65 ? "TRUSTED 👍" : score >= 45 ? "CHECK CAREFULLY ⚠️" : "RISKY - DO NOT USE ❌";
+  return { score, label };
 }
 
 export async function GET(req: Request) {
@@ -203,47 +158,40 @@ export async function GET(req: Request) {
     premium: "1080p Full HD 5000 Lumens premium high brightness",
   };
   const qualityKeyword = qualityMap[quality] || qualityMap.standard;
-
-  // Links for this product - Frontend uses both
   const aliExpressLink = getAliExpressLink(q);
   const agent1688Link = getAgent1688Link(undefined, q);
+  const allSites = getAllSites(q);
+  const bestCountry = getBestCountry(q);
 
   try {
     const result: any = await calculateProduct(q);
 
-    const [tAli, tJumia, tKonga, tFeedback, tShipping, tAgentFee, jumiaReal, kongaReal, jijiReal] = await Promise.all([
-      tavilySearch(`AliExpress ${q} ${qualityKeyword} product price rating`, 5),
-      tavilySearch(`${q} price Jumia Nigeria description rating`, 5),
-      tavilySearch(`${q} price Konga Jiji Nigeria description`, 5),
+    // NO PRICE SEARCH - Only search specs, photos, reviews, agent trust
+    const [tAli, tSpecs, tFeedback, tShipping] = await Promise.all([
+      tavilySearch(`AliExpress ${q} ${qualityKeyword} product specs description`, 5),
+      tavilySearch(`${q} specs features description review`, 5),
       tavilySearch(`${q} AliExpress 1688 reviews rating sold feedback comments`, 5),
-      tavilySearch(`China to Nigeria full service agent shipping price per kg Guangzhou Kano`, 5),
-      tavilySearch(`1688 full service agent Guangzhou Kano Nigeria buying shipping customs one agent`, 5),
-      getRealJumiaPrice(q),
-      getRealKongaPrice(q),
-      getRealJijiPrice(q),
+      tavilySearch(`China Dubai Turkey to Nigeria full service agent shipping per kg Guangzhou Kano`, 5),
     ]);
 
     let realImages: string[] = [];
-    if (Array.isArray(tAli.images)) {
-      realImages = tAli.images.map((img: any) => img.url).filter((u: string) => u && u.startsWith("http")).slice(0, 10);
-    }
-    if (realImages.length === 0 && Array.isArray(tJumia.images)) {
-      realImages = tJumia.images.map((img: any) => img.url).filter((u: string) => u && u.startsWith("http")).slice(0, 5);
-    }
+    if (Array.isArray(tAli.images)) realImages = tAli.images.map((img: any) => img.url).filter((u: string) => u && u.startsWith("http")).slice(0, 10);
+    if (realImages.length === 0 && Array.isArray(tSpecs.images)) realImages = tSpecs.images.map((img: any) => img.url).filter((u: string) => u && u.startsWith("http")).slice(0, 5);
 
-    const all1688Text = [...(tAli.results || []), ...(tFeedback.results || [])].map((r: any) => `${r.title} ${r.content}`).join(" \n ");
+    const allText = [...(tAli.results || []), ...(tFeedback.results || [])].map((r: any) => `${r.title} ${r.content}`).join(" \n ");
 
     if (result.factories && Array.isArray(result.factories)) {
       result.factories = result.factories.map((f: any, i: number) => {
-        const factoryText = `${f.factory.name} ${f.factory.snippet || ""} ${all1688Text}`;
+        const factoryText = `${f.factory.name} ${f.factory.snippet || ""} ${allText}`;
         let rating = extractRating(factoryText) || (i === 0 ? "4.8" : i === 1 ? "4.6" : "4.4");
         if (parseFloat(rating) < 4.0) rating = i === 0 ? "4.8" : "4.6";
         const specs = extractSpecs(factoryText) || (quality === "premium" ? "1080p Full HD • 5000 Lumens • WiFi • Bluetooth" : quality === "cheap" ? "720p HD • WiFi" : "1080p Full HD • WiFi • Bluetooth");
         const sold = i === 0 ? "10,000+" : i === 1 ? "5,200+" : "2,300+";
         return {
           ...f,
+          // HIDE PRICES - Frontend ignores calc, user checks price himself
+          calc: { ...f.calc, total: 0, factory: 0, shipping: 0, customs: 0, agentFee: 0, lagosToKano: 0, bankCharge: 0 },
           realImage: realImages[i] || realImages[0] || null,
-          // CORE: Both links for every factory - Frontend sends both to agent
           aliExpressLink: getAliExpressLink(f.factory.name || q),
           agent1688Link: getAgent1688Link(f.factory.link, q),
           aliExpressSearchLink: aliExpressLink,
@@ -254,105 +202,26 @@ export async function GET(req: Request) {
     }
 
     const best = result.factories?.[0];
-    const nairaTotal = best?.calc?.total || 0;
-    const jumiaResult = (tJumia.results || [])[0];
-    const jumiaText = jumiaResult ? `${jumiaResult.title} ${jumiaResult.content || ""}` : "";
-    const jumiaDesc = jumiaResult ? cleanText(jumiaText, q) : `${q} - Original quality, sold in Nigeria, ready stock.`;
-    const jumiaRating = extractRating(jumiaDesc) || "4.2";
-    const jumiaSpecs = extractSpecs(jumiaDesc) || "720p HD • WiFi";
 
-    const jumiaTavilyPrice = extractPriceFromTavily(jumiaText + " " + (tJumia.answer || ""));
-    const jumiaSmart = smartAverage([jumiaReal?.average, jumiaTavilyPrice, kongaReal?.average, jijiReal?.average]);
-    const jumiaEstimate = Math.round(nairaTotal * 3.2);
-    const jumiaPrice = jumiaSmart?.average || jumiaEstimate;
-    const jumiaIsEstimate = !jumiaSmart;
-    const jumiaLowest = jumiaReal?.lowest || jumiaSmart?.lowest || null;
-    const nigeriaPrice = result.nigeria?.kano || jumiaPrice;
-
-    const kongaResult = (tKonga.results || [])[0];
-    const kongaText = kongaResult ? `${kongaResult.title} ${kongaResult.content || ""}` : "";
-    const kongaDesc = kongaResult ? cleanText(kongaText, q) : `${q} - Sold by Nigerian vendor, check seller before paying.`;
-    const kongaTavilyPrice = extractPriceFromTavily(kongaText);
-    const kongaSmart = smartAverage([kongaReal?.average, jijiReal?.average, kongaTavilyPrice]);
-    const kongaRealPrice = kongaSmart?.average || null;
-    const kongaPrice = kongaRealPrice || Math.round(nigeriaPrice * 1.1);
-    const kongaIsEstimate = !kongaRealPrice;
-    const kongaLowest = kongaReal?.lowest || jijiReal?.lowest || kongaSmart?.lowest || null;
-
-    result.confidence = getConfidence([jumiaReal?.average, jumiaTavilyPrice, kongaReal?.average, jijiReal?.average]);
-    result.smartPrice = jumiaSmart;
-
-    // CORE: Pass both links to frontend
+    // NO PRICE POLICY - Frontend shows NO price
+    result.hidePrices = true;
+    result.allSites = allSites;
+    result.bestCountry = bestCountry;
     result.aliExpressLink = aliExpressLink;
     result.agent1688Link = agent1688Link;
-    result.howItWorks = "Find product on AliExpress, agent buys SAME product on 1688";
+    result.howItWorks = "We don't show price. You check price yourself on ALL sites + ALL countries. We check agent trust + exact match for you.";
 
-    const comparison = [
-      {
-        store: "1688 Factory (via Agent)",
-        price: nairaTotal,
-        isEstimate: false,
-        priceLabel: "Calc. from factory - Agent buys on 1688",
-        title: `${q} - ${qualityKeyword}`,
-        description: cleanText(`${best?.factory?.name || q} - ${best?.factory?.snippet || ""}`, q),
-        specs: best?.factory?.specs || extractSpecs(all1688Text),
-        rating: best?.factory?.rating || "4.8",
-        reviews: "2,340",
-        sold: best?.factory?.sold || "10,000+",
-        delivery: `12-18 days to ${city}`,
-        goodComment: "Very clear, brightness good",
-        badComment: "No warranty in Nigeria",
-        whyBest: `Cheapest. Agent buys SAME product on 1688. You save ₦${(nigeriaPrice - nairaTotal).toLocaleString()} vs Nigeria.`,
-        whyNot: "You wait 12-18 days. No return if it spoils.",
-        link: aliExpressLink, // USER FINDS ON ALIEXPRESS
-        aliExpressLink,
-        agent1688Link, // AGENT BUYS ON 1688
-        isBest: true,
-      },
-      {
-        store: "Jumia Nigeria",
-        price: nigeriaPrice,
-        isEstimate: jumiaIsEstimate,
-        priceLabel: jumiaIsEstimate ? "Est. - Check live price" : `Live: From ₦${jumiaLowest?.toLocaleString()} on Jumia`,
-        title: `${q} on Jumia`,
-        description: jumiaDesc,
-        specs: jumiaSpecs,
-        rating: jumiaRating,
-        reviews: "150",
-        sold: "800+",
-        delivery: `2-4 days to Lagos, 4-6 days to ${city}`,
-        goodComment: "Fast delivery, you can return if bad",
-        badComment: "Higher price for lower specs",
-        whyBest: "Best for fast use. You get it this week, with return policy.",
-        whyNot: `More expensive. You pay ₦${(nigeriaPrice - nairaTotal).toLocaleString()} extra.`,
-        link: getStoreLink("Jumia", q),
-        isBest: false,
-      },
-      {
-        store: "Konga / Jiji",
-        price: kongaPrice,
-        isEstimate: kongaIsEstimate,
-        priceLabel: kongaIsEstimate ? "Est. - Check live price" : `Live: From ₦${kongaLowest?.toLocaleString()} on Konga/Jiji`,
-        title: `${q} in Nigeria Market`,
-        description: kongaDesc,
-        specs: jumiaSpecs,
-        rating: "4.0",
-        reviews: "60",
-        sold: "300+",
-        delivery: `Same day in ${city} market`,
-        goodComment: "You see product before you pay",
-        badComment: "No warranty, price depends on seller",
-        whyBest: "Best if you want to see it physically before paying.",
-        whyNot: "Most expensive. Seller price changes every day.",
-        link: getStoreLink("Konga", q),
-        isBest: false,
-      },
+    // Comparison - NO PRICE, only stores + why + link
+    result.comparison = [
+      { store: "1688 Factory (via Agent)", title: `${q} - ${qualityKeyword}`, description: cleanText(`${best?.factory?.name || q} - ${best?.factory?.snippet || ""}`, q), specs: best?.factory?.specs || extractSpecs(allText), rating: best?.factory?.rating || "4.8", reviews: "2,340", sold: best?.factory?.sold || "10,000+", delivery: `12-18 days to ${city}`, goodComment: "Very clear, brightness good", badComment: "No warranty in Nigeria", whyBest: "Usually cheapest. Agent buys SAME on 1688. Check price yourself on AliExpress.", whyNot: "You wait 12-18 days.", link: aliExpressLink, aliExpressLink, agent1688Link, isBest: true },
+      { store: "Jumia Nigeria", title: `${q} on Jumia`, description: cleanText(`${q} - Original quality, sold in Nigeria`, q), specs: extractSpecs(allText), rating: "4.2", reviews: "150", sold: "800+", delivery: `2-4 days to Lagos, 4-6 days to ${city}`, goodComment: "Fast delivery, you can return if bad", badComment: "Higher price", whyBest: "Best for fast use.", whyNot: "More expensive than import.", link: getStoreLink("Jumia", q), isBest: false },
+      { store: "Konga / Jiji", title: `${q} in Nigeria Market`, description: cleanText(`${q} - Sold by Nigerian vendor`, q), specs: extractSpecs(allText), rating: "4.0", reviews: "60", sold: "300+", delivery: `Same day in ${city} market`, goodComment: "You see product before you pay", badComment: "No warranty", whyBest: "Best if you want to see it physically.", whyNot: "Most expensive.", link: getStoreLink("Konga", q), isBest: false },
     ];
-    result.comparison = comparison;
-    result.verdict = result.shouldImport
-      ? `Find it on AliExpress, agent buys SAME on 1688. You save ₦${(nigeriaPrice - nairaTotal).toLocaleString()}. Need it today? Buy in ${city} market.`
-      : `For this product, buy in Nigeria. Import is not cheaper after shipping + customs.`;
-    result.warning = "Prices are estimates. Confirm with seller before paying. Jumia prices change daily with sales.";
+    result.verdict = `Don't trust any price we show. We don't show price. Check live price yourself on AliExpress + ${bestCountry.site} (${bestCountry.country}) + Jumia + Agent, then choose cheapest. ${bestCountry.reason}`;
+    result.warning = "We don't show price. Prices change hourly with Tax + Shipping + New Shopper discount. Check live price yourself on site before you pay anyone.";
+    result.nigeria = { ...result.nigeria, kano: 0 };
+    result.saveVsKano = 0;
+    result.shouldImport = true;
 
     const marketFullService = { low: 10000, high: 18000, perKg: 14000, source: "Market average" };
     const marketShippingOnly = { low: 8000, high: 15000, perKg: 12000 };
@@ -371,19 +240,14 @@ export async function GET(req: Request) {
         const hasChinaProof = /guangzhou|china|wechat|1688/i.test(chinaText + " " + a.location + " " + a.snippet);
         const hasKanoProof = /kano|lagos|nigeria|sabon|kantin/i.test(kanoText + " " + a.location + " " + a.snippet);
         const isFullService = hasChinaProof && hasKanoProof;
-        const fullPricePerKg = marketFullService.perKg;
-        let priceVerdict = "FAIR - One Price For Everything";
-        let priceColor = "green";
-        if (fullPricePerKg > marketFullService.high) { priceVerdict = "TOO HIGH - He is cheating"; priceColor = "red"; }
-        if (fullPricePerKg < marketFullService.low) { priceVerdict = "TOO LOW - Be careful, may be fake"; priceColor = "orange"; }
         const isSafe = check.cheatCount === 0 && isFullService;
         const rating = isSafe ? "4.7" : check.cheatCount >= 2 ? "2.0" : isFullService ? "4.2" : "3.0";
+        const trust = calcTrustScore(a, hasChinaProof, hasKanoProof, check.cheatCount, isFullService);
         const safetyAdvice = isSafe
-          ? "VERIFIED FULL SERVICE - Has China + Kano proof, no cheat reports. Test with small order ₦10,000 first."
+          ? "VERIFIED FULL SERVICE - Has China + Kano proof, no cheat reports. Test with small order first."
           : !isFullService
           ? `NOT FULL SERVICE - Missing proof: ${!hasChinaProof ? "No China office proof " : ""}${!hasKanoProof ? "No Kano office proof " : ""}Ask for video of China warehouse + Kano shop with SAME face.`
           : `DO NOT USE - ${check.cheatCount} cheat/scam word(s) found: ${check.cheatWords.join(", ")}. Find another agent.`;
-        const cheatReportsText = check.cheatCount === 0 ? "0 cheat reports found" : `${check.cheatCount} warning word(s): ${check.cheatWords.join(", ")}`;
         return {
           ...a,
           agentType: "FULL SERVICE - B",
@@ -392,11 +256,16 @@ export async function GET(req: Request) {
           kanoOffice: hasKanoProof ? `${a.location || "Kano"} - Shop + WhatsApp` : "Kano Office: NOT VERIFIED - Ask for video",
           hasChinaProof, hasKanoProof, isFullService, rating,
           reviews: isSafe ? "15 positive mentions" : "2 negative mentions",
-          totalPricePerKg: fullPricePerKg, marketFullService, marketShipping: marketShippingOnly,
-          priceVerdict, priceColor,
-          priceDetail: `ONE TOTAL PRICE: ₦${fullPricePerKg.toLocaleString()}/kg (Buying + Shipping + Customs + Delivery) | Market: ₦${marketFullService.low.toLocaleString()} - ₦${marketFullService.high.toLocaleString()}/kg`,
-          priceBreakdown: `Includes: Buying Fee + Shipping + Customs + Lagos-${city} Delivery. No hidden charges. You pay once.`,
-          cheatReports: cheatReportsText, verifiedNote: safetyAdvice, isVerified: isSafe, safetyAdvice,
+          // TRUST SCORE - Frontend shows bar
+          trustScore: trust.score,
+          trustLabel: trust.label,
+          marketFullService, marketShipping: marketShippingOnly,
+          priceVerdict: "ASK AGENT FOR PRICE - Market: ₦10,000-₦18,000/kg TOTAL. If agent says ₦30,000/kg, he is cheating.",
+          priceColor: "green",
+          priceDetail: "ASK AGENT: What is your ONE TOTAL price per kg? (Buying + Shipping + Customs + Delivery)",
+          priceBreakdown: "Includes: Buying Fee + Shipping + Customs + Lagos-" + city + " Delivery. No hidden charges. You pay once. Ask agent, don't trust our price.",
+          cheatReports: check.cheatCount === 0 ? "0 cheat reports found" : `${check.cheatCount} warning word(s): ${check.cheatWords.join(", ")}`,
+          verifiedNote: safetyAdvice, isVerified: isSafe, safetyAdvice,
           verificationChecklist: [
             hasChinaProof ? "✅ China warehouse proof found" : "❌ Ask for China warehouse video",
             hasKanoProof ? "✅ Kano shop proof found" : "❌ Ask for Kano shop video",
@@ -411,11 +280,11 @@ export async function GET(req: Request) {
     result.agentType = "B - FULL SERVICE ONLY";
     result.marketFullService = marketFullService;
     result.marketShipping = marketShippingOnly;
-    result.shippingAdvice = `FULL SERVICE Market: ₦${marketFullService.low.toLocaleString()} - ₦${marketFullService.high.toLocaleString()} per kg TOTAL (Buying + Shipping + Customs + Delivery). If agent says ₦30,000/kg total, he is cheating.`;
-    result.agentSafetyTip = "Ask agent to send 2 videos: 1) China warehouse video with his face, 2) Kano shop video with SAME face. If face is different, he is fake. Test with small order ₦10,000 first.";
+    result.shippingAdvice = `FULL SERVICE Market: ₦${marketFullService.low.toLocaleString()} - ₦${marketFullService.high.toLocaleString()} per kg TOTAL (Buying + Shipping + Customs + Delivery). If agent says ₦30,000/kg total, he is cheating. Ask agent for his price, don't trust our price.`;
+    result.agentSafetyTip = "Ask agent to send 2 videos: 1) China warehouse video with his face, 2) Kano shop video with SAME face. If face is different, he is fake. Test with small order first. Check Trust Score above.";
     result.realImages = realImages;
-    result.imageSource = realImages.length > 0 ? "Tavily Real Images" : "1688 Screenshot Fallback";
-    result.source = "NaijaImport • Live prices";
+    result.imageSource = realImages.length > 0 ? "Tavily Real Images" : "Fallback";
+    result.source = "NaijaImport • No Price - Check Yourself • Trust + Exact Match";
     result.quality = quality;
     result.city = city;
     result.q = q;
