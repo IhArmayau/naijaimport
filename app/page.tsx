@@ -30,7 +30,6 @@ const CATEGORIES = [
 const CITIES = ["Kano", "Lagos", "Abuja", "Kaduna", "Port Harcourt", "Ibadan", "Enugu", "Katsina", "Taraba"];
 const COUNTRY_FILTERS = ["All", "China", "Dubai", "Turkey", "USA", "UK", "India", "Nigeria"];
 
-// ===== ALL SITES - ALL COUNTRIES =====
 function getAllSites(product: string) {
   const q = encodeURIComponent(product);
   return [
@@ -117,7 +116,6 @@ function buildAgentLink(agent: any, message: string) {
   return `https://wa.me/?text=${text}`;
 }
 
-// AGENT TRUST SCORE - 0-100, AliExpress cannot do this
 function getAgentTrustScore(a: any) {
   let score = 50;
   if (a.isVerified) score += 30;
@@ -133,29 +131,7 @@ function getAgentTrustScore(a: any) {
 }
 
 function buildExactMatchAgentMsg(productName: string, specs: string, qualityLabel: string, city: string, aliLink: string, agent1688Link: string, allSitesText: string) {
-  return `Hello, NaijaImport. I am in ${city}, Nigeria. I found EXACT product. Find SAME product. DO NOT buy different one.
-
-Product: ${productName}
-Specs MUST MATCH: ${specs} - Quality: ${qualityLabel}
-
-I checked price myself on these sites:
-${allSitesText}
-
-1) AliExpress Link (SEE EXACT PHOTO + PRICE): ${aliLink}
-2) 1688 Link (BUY SAME here): ${agent1688Link}
-
-⚠️ FIND BY PHOTO, NOT KEYWORD:
-- Screenshot AliExpress photo.
-- Open 1688 App > Tap CAMERA icon > Upload screenshot.
-- 1688 will show SAME product by PHOTO.
-
-⚠️ BEFORE YOU BUY, SEND ME:
-1. Photo of 1688 product you found
-2. Specs (must match above)
-3. YOUR ONE TOTAL PRICE (Buying + Shipping + Customs + Delivery to ${city})
-
-I checked price in China, Dubai, Turkey, USA, UK, India, Nigeria. Tell me which country is cheapest for this product + your ONE TOTAL price.
-If I say YES, buy. If I say NO, DO NOT BUY.`;
+  return `Hello, NaijaImport. I am in ${city}, Nigeria. I found EXACT product. Find SAME product. DO NOT buy different one.\n\nProduct: ${productName}\nSpecs MUST MATCH: ${specs} - Quality: ${qualityLabel}\n\nI checked price myself on these sites:\n${allSitesText}\n\n1) AliExpress Link (SEE EXACT PHOTO + PRICE): ${aliLink}\n2) 1688 Link (BUY SAME here): ${agent1688Link}\n\nFIND BY PHOTO, NOT KEYWORD: Screenshot AliExpress photo. Open 1688 App > Tap CAMERA icon > Upload screenshot.\n\nBEFORE YOU BUY, SEND ME: 1. Photo of 1688 product 2. Specs 3. YOUR ONE TOTAL PRICE to ${city}\n\nIf I say YES, buy. If I say NO, DO NOT BUY.`;
 }
 
 export default function Home() {
@@ -170,13 +146,14 @@ export default function Home() {
   const [copied, setCopied] = useState("");
   const [checkedSites, setCheckedSites] = useState<Record<string, boolean>>({});
   const [countryFilter, setCountryFilter] = useState("All");
-  // SAVED - User comes back tomorrow to check saved product again
-  const [saved, setSaved] = useState<string[]>(() => {
-    try { return JSON.parse(localStorage.getItem("naija_saved") || "[]"); } catch { return []; }
-  });
-  const [history, setHistory] = useState<string[]>(() => {
-    try { return JSON.parse(localStorage.getItem("naija_history") || "[]"); } catch { return []; }
-  });
+  // FIXED - No localStorage in useState, only in useEffect (browser only)
+  const [saved, setSaved] = useState<string[]>([]);
+  const [history, setHistory] = useState<string[]>([]);
+
+  useEffect(() => {
+    try { setSaved(JSON.parse(localStorage.getItem("naija_saved") || "[]")); } catch {}
+    try { setHistory(JSON.parse(localStorage.getItem("naija_history") || "[]")); } catch {}
+  }, []);
 
   useEffect(() => {
     const t = setInterval(() => {
@@ -202,10 +179,9 @@ export default function Home() {
     const ql = qualityOverride || quality;
     setQ(term);
     setLoading(true); setData(null); setImgError({}); setChecks({}); setCheckedSites({});
-    // Save to history - user comes back to see what he searched
     setHistory((prev) => {
       const next = [term, ...prev.filter((x) => x !== term)].slice(0, 8);
-      localStorage.setItem("naija_history", JSON.stringify(next));
+      try { localStorage.setItem("naija_history", JSON.stringify(next)); } catch {}
       return next;
     });
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -216,7 +192,7 @@ export default function Home() {
   const toggleSave = (name: string) => {
     setSaved((prev) => {
       const next = prev.includes(name) ? prev.filter((x) => x !== name) : [name, ...prev].slice(0, 20);
-      localStorage.setItem("naija_saved", JSON.stringify(next));
+      try { localStorage.setItem("naija_saved", JSON.stringify(next)); } catch {}
       return next;
     });
   };
@@ -270,7 +246,6 @@ export default function Home() {
           </div>
         </div>
       </div>
-
       <div className="max-w-2xl mx-auto px-3 pt-1">
         {!data && !loading && (
           <div className="bg-green-50 border border-green-100 rounded-2xl p-4 mt-3 flex items-center justify-between">
@@ -283,8 +258,6 @@ export default function Home() {
             <div className="text-5xl shrink-0">🌍</div>
           </div>
         )}
-
-        {/* WHY USE US - This is why user comes back, not just for link */}
         {!data && !loading && (
           <div className="bg-black text-white rounded-2xl p-4 mt-3">
             <p className="font-bold text-sm">💡 Why Use NaijaImport, Not Just Go To AliExpress Directly?</p>
@@ -300,8 +273,6 @@ export default function Home() {
             </div>
           </div>
         )}
-
-        {/* SAVED + HISTORY - User comes back for this */}
         {!data && !loading && (saved.length > 0 || history.length > 0) && (
           <div className="bg-white rounded-2xl border p-4 mt-3">
             {saved.length > 0 && (
@@ -326,7 +297,6 @@ export default function Home() {
             )}
           </div>
         )}
-
         {!data && !loading && (
           <div className="bg-white rounded-2xl border p-3 mt-3">
             <p className="font-bold text-sm px-1">Shop By Category</p>
@@ -340,38 +310,29 @@ export default function Home() {
             </div>
           </div>
         )}
-
         {!data && !loading && (
           <div className="bg-white rounded-2xl border p-4 mt-3">
             <p className="font-bold">Best Country For Each Product</p>
-            <p className="text-xs text-gray-500">Don't guess. Check right country.</p>
             <div className="text-[11px] mt-2 space-y-1">
-              <p>🇨🇳 <b>China:</b> Earbuds, Projector, Gadgets, Electronics</p>
-              <p>🇦🇪 <b>Dubai:</b> iPhone, Perfume, Watches, Gold</p>
-              <p>🇹🇷 <b>Turkey:</b> Clothes, Abaya, Shoes, Bags</p>
+              <p>🇨🇳 <b>China:</b> Earbuds, Projector, Gadgets</p>
+              <p>🇦🇪 <b>Dubai:</b> iPhone, Perfume, Watches</p>
+              <p>🇹🇷 <b>Turkey:</b> Clothes, Abaya, Shoes</p>
               <p>🇺🇸 <b>USA:</b> Sneakers, Original Brands</p>
               <p>🇮🇳 <b>India:</b> Wigs, Hair, Medicine</p>
-              <p>🇬🇧 <b>UK:</b> Thrift / Bales, Used Phones</p>
+              <p>🇬🇧 <b>UK:</b> Thrift / Bales</p>
             </div>
           </div>
         )}
-
         {loading && (
           <div className="bg-white rounded-2xl border p-5 mt-3">
             <div className="flex items-center gap-3">
               <div className="w-10 h-10 bg-black rounded-full flex items-center justify-center shrink-0"><span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span></div>
-              <div className="flex-1 min-w-0">
-                <p className="font-bold text-sm truncate">Finding "{q}" on all sites...</p>
-                <p className="text-xs text-gray-500">China + Dubai + Turkey + USA + UK + India + Nigeria • {city}</p>
-              </div>
+              <div className="flex-1 min-w-0"><p className="font-bold text-sm truncate">Finding "{q}" on all sites...</p><p className="text-xs text-gray-500">China + Dubai + Turkey + USA + UK + India + Nigeria • {city}</p></div>
               <span className="text-[10px] bg-green-100 text-green-700 px-2 py-1 rounded-full font-bold shrink-0">LIVE</span>
             </div>
-            <div className="w-full bg-gray-100 h-2 rounded-full mt-4 overflow-hidden"><div className="h-full bg-green-500 rounded-full animate-pulse" style={{ width: "70%" }}></div></div>
           </div>
         )}
-
         {data?.error && <p className="mt-3 p-4 bg-red-50 border rounded-xl text-sm">Error: {data.error}</p>}
-
         {data && !data.error && best && (
           <div className="mt-3">
             <div className="bg-white rounded-2xl border p-4">
@@ -384,14 +345,10 @@ export default function Home() {
               </div>
               <div className="bg-blue-50 p-3 rounded-xl mt-3">
                 <p className="text-[11px] font-bold text-blue-800">ℹ️ We don't show price. Check yourself on ALL sites below. We check AGENT for you.</p>
-                <p className="text-[11px] text-blue-700 mt-1 leading-relaxed">Tap each site, see live price yourself. Tick ✅ after you check. Then send best one to agent. Agent Trust Score below tells you if agent is scammer or not.</p>
               </div>
             </div>
-
-            {/* ALL SITES - ALL COUNTRIES */}
             <div className="bg-white rounded-2xl border p-4 mt-3">
               <p className="font-bold">All Mini Import Sites - All Countries - Check Price Yourself</p>
-              <p className="text-xs text-gray-500">China = Cheapest. Dubai = Phones + Perfume. Turkey = Clothes. USA = Original. India = Wigs.</p>
               <div className="flex gap-1.5 mt-3 overflow-x-auto pb-1">
                 {COUNTRY_FILTERS.map((c) => (
                   <button key={c} onClick={() => setCountryFilter(c)} className={`whitespace-nowrap text-[11px] px-3 py-1.5 rounded-full font-bold shrink-0 ${countryFilter === c ? "bg-black text-white" : "bg-gray-100 text-gray-700"}`}>
@@ -402,29 +359,16 @@ export default function Home() {
               {filteredSites.map((s) => (
                 <div key={s.name} className={`border rounded-xl p-3 mt-2 ${s.color}`}>
                   <div className="flex justify-between items-start gap-2">
-                    <div className="flex gap-2">
-                      <span className="text-2xl">{s.icon}</span>
-                      <div>
-                        <p className="font-bold text-sm">{s.name} <span className="text-[10px] bg-black text-white px-1.5 py-0.5 rounded-full ml-1">{s.badge}</span></p>
-                        <p className="text-[10px] text-gray-500">{s.type}</p>
-                      </div>
-                    </div>
+                    <div className="flex gap-2"><span className="text-2xl">{s.icon}</span><div><p className="font-bold text-sm">{s.name} <span className="text-[10px] bg-black text-white px-1.5 py-0.5 rounded-full ml-1">{s.badge}</span></p><p className="text-[10px] text-gray-500">{s.type}</p></div></div>
                     <button onClick={() => setCheckedSites((prev) => ({ ...prev, [s.name]: !prev[s.name] }))} className={`text-[11px] px-2 py-1 rounded-full font-bold shrink-0 ${checkedSites[s.name] ? "bg-green-600 text-white" : "bg-white border"}`}>{checkedSites[s.name] ? "✅ Checked" : "Mark Checked"}</button>
                   </div>
                   <p className="text-[11px] text-gray-600 mt-1 leading-snug">{s.desc}</p>
                   <a href={s.link} target="_blank" className={`block text-center text-xs text-white py-2.5 rounded-lg mt-2 font-bold ${s.btn}`}>Check Price on {s.name} →</a>
-                  {s.name === "1688" && <p className="text-[10px] text-orange-700 mt-1">⚠️ Don't open 1688 yourself, it blocks Nigeria. Let agent open it.</p>}
                 </div>
               ))}
-              <div className="bg-black text-white rounded-xl p-3 mt-3">
-                <p className="font-bold text-sm">Checked {Object.values(checkedSites).filter(Boolean).length} / {allSites.length} sites?</p>
-                <p className="text-xs mt-1">Example: iPhone cheaper in Dubai. Clothes cheaper in Turkey. Earbuds cheaper in China. Wigs cheaper in India.</p>
-              </div>
             </div>
-
             <div className="bg-white rounded-2xl border p-4 mt-3">
               <p className="font-bold">Find Product - Send Best Site To Agent</p>
-              <p className="text-xs text-gray-500">You checked price yourself. Now send best site to agent. Save it so you come back tomorrow.</p>
               {data.factories.map((f: any, i: number) => {
                 const key = `factory-${i}`;
                 const realImg = getRealImage(f, fallbackImg);
@@ -437,8 +381,8 @@ export default function Home() {
                 const exactMsg = buildExactMatchAgentMsg(f.factory.name, f.factory.specs || "", qualityLabel, city, aliExpressLink, agent1688Link, allSitesText);
                 const agentLink = buildAgentLink(firstAgent, exactMsg);
                 const myAgentLink = `https://wa.me/?text=${encodeURIComponent(exactMsg)}`;
-                const yesMsg = `YES - BUY THIS ONE. I checked your photo. Photo SAME, Specs SAME: ${f.factory.specs || ""}, Color SAME, Size SAME. Your price is fair. Buy it now. Product: ${f.factory.name} - Deliver to ${city} in ONE price.`;
-                const noMsg = `NO - WRONG PRODUCT. DO NOT BUY. Your photo is DIFFERENT. Find another one by PHOTO and send me new photo + price. Do NOT buy this one.`;
+                const yesMsg = `YES - BUY THIS ONE. Photo SAME, Specs SAME: ${f.factory.specs || ""}, Color SAME, Size SAME. Buy it now. Product: ${f.factory.name} - Deliver to ${city} in ONE price.`;
+                const noMsg = `NO - WRONG PRODUCT. DO NOT BUY. Your photo is DIFFERENT. Find another one by PHOTO.`;
                 const yesLink = buildAgentLink(firstAgent, yesMsg);
                 const noLink = buildAgentLink(firstAgent, noMsg);
                 return (
@@ -454,19 +398,15 @@ export default function Home() {
                         <p className="text-[11px] font-bold text-blue-600 mt-1">Check price yourself on all sites above ↑</p>
                       </div>
                     </div>
-                    <p className="text-xs text-gray-600 mt-2 line-clamp-2">{f.factory.snippet}</p>
-                    <button onClick={() => toggleSave(f.factory.name)} className={`w-full text-center text-xs py-2 rounded-lg font-bold mt-2 ${saved.includes(f.factory.name) ? "bg-yellow-400 text-black" : "bg-yellow-100 text-black"}`}>{saved.includes(f.factory.name) ? "⭐ Saved - Come back tomorrow to check again" : "☆ Save This Product - Check Again Tomorrow"}</button>
+                    <button onClick={() => toggleSave(f.factory.name)} className={`w-full text-center text-xs py-2 rounded-lg font-bold mt-2 ${saved.includes(f.factory.name) ? "bg-yellow-400 text-black" : "bg-yellow-100 text-black"}`}>{saved.includes(f.factory.name) ? "⭐ Saved" : "☆ Save This Product"}</button>
                     <div className="flex gap-2 mt-2">
                       <a href={aliExpressLink} target="_blank" className="flex-1 text-center text-xs bg-black text-white py-2.5 rounded-lg font-bold">Check Price on AliExpress →</a>
                       <button onClick={() => copyText(aliExpressLink, `ali-${key}`)} className="px-3 text-xs bg-gray-100 rounded-lg font-bold border">{copied === `ali-${key}` ? "Copied ✅" : "Copy Link"}</button>
                     </div>
-                    <div className="flex gap-2 mt-2">
-                      <a href={agentLink} target="_blank" className="flex-1 text-center text-xs bg-green-600 text-white py-2.5 rounded-lg font-bold">Send To Agent - Get His Price</a>
-                    </div>
+                    <div className="flex gap-2 mt-2"><a href={agentLink} target="_blank" className="flex-1 text-center text-xs bg-green-600 text-white py-2.5 rounded-lg font-bold">Send To Agent - Get His Price</a></div>
                     <a href={myAgentLink} target="_blank" className="block text-center text-[11px] text-gray-600 underline mt-1">Or Share To My Own Agent</a>
                     <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-3 mt-3">
                       <p className="text-[11px] font-bold">Agent Sent Photo + Price? Check EXACT MATCH:</p>
-                      <p className="text-[10px] text-gray-600 mt-1">You cannot do this on AliExpress alone. This checklist saves you from wrong product.</p>
                       {([["photo", "📸 Photo SAME?"], ["specs", `⚙️ Specs SAME? - ${f.factory.specs || "Specs"}`], ["color", "🎨 Color SAME?"], ["size", "📏 Size SAME?"]] as const).map(([field, label]) => (
                         <button key={field} onClick={() => toggleCheck(key, field)} className={`flex items-center gap-2 w-full text-left text-[11px] p-2 rounded-lg mt-1 font-bold ${check[field] ? "bg-green-100 text-green-700" : "bg-white border"}`}>
                           <span className={`w-4 h-4 rounded border flex items-center justify-center text-[10px] ${check[field] ? "bg-green-600 text-white" : "bg-white"}`}>{check[field] ? "✓" : ""}</span>
@@ -482,12 +422,8 @@ export default function Home() {
                 );
               })}
             </div>
-
-            {/* AGENT TRUST SCORE - Why user stays */}
             <div className="bg-white rounded-2xl border p-4 mt-3 border-t-4 border-green-500">
               <p className="font-bold">Full Service Agent - Trust Score - For {city}</p>
-              <p className="text-xs text-gray-600 mt-1">AliExpress cannot tell you if agent is scammer. We can. Check Trust Score before you pay.</p>
-              {data.shippingAdvice && <p className="text-[11px] text-blue-800 bg-blue-50 p-2 rounded-lg mt-2">{data.shippingAdvice} • To {city}.</p>}
               {data.agents?.map((a: any, i: number) => {
                 const aliLink = getAliExpressLink(q);
                 const agent1688 = getAgent1688Link(best.factory.link, q);
@@ -497,68 +433,25 @@ export default function Home() {
                 const trust = getAgentTrustScore(a);
                 return (
                   <div key={i} className="border rounded-xl p-3 mt-3">
-                    <div className="flex justify-between items-start gap-2">
-                      <p className="font-bold text-sm">{a.name}</p>
-                      <span className={`text-[10px] px-2 py-1 rounded-full font-bold shrink-0 ${trust.color}`}>{trust.label}</span>
-                    </div>
-                    {/* TRUST SCORE BAR */}
-                    <div className="mt-2">
-                      <div className="flex justify-between text-[11px] font-bold"><span>Trust Score</span><span>{trust.score}/100</span></div>
-                      <div className="w-full bg-gray-100 h-2.5 rounded-full mt-1 overflow-hidden"><div className={`h-full rounded-full ${trust.score >= 85 ? "bg-green-600" : trust.score >= 65 ? "bg-green-400" : trust.score >= 45 ? "bg-orange-400" : "bg-red-500"}`} style={{ width: `${trust.score}%` }}></div></div>
-                      <div className="text-[10px] mt-1 space-y-0.5">
-                        <p>{a.hasChinaProof ? "✅ China warehouse proof" : "❌ No China proof - Ask for video"}</p>
-                        <p>{a.hasKanoProof ? "✅ Kano shop proof" : "❌ No Kano proof - Ask for video"}</p>
-                        <p>{(a.cheatReports || "").toString().includes("0 cheat") ? "✅ 0 cheat reports" : `⚠️ ${a.cheatReports}`}</p>
-                        <p>⭐ Rating: {a.rating || "4.7"} • {a.reviews || "Verified by NaijaImport"}</p>
-                      </div>
-                    </div>
-                    <div className="text-xs mt-2 space-y-1 bg-gray-50 p-2 rounded-lg">
-                      <p>{a.chinaOffice || "Guangzhou, China"}</p>
-                      <p>{a.kanoOffice || `${a.location || "Kano"} • Delivers to ${city}`}</p>
-                      <p>📞 {a.phone} • ⭐ {a.rating || "4.7"}</p>
-                    </div>
-                    <div className="bg-black text-white rounded-lg p-2 mt-2">
-                      <p className="text-xs font-bold">ASK AGENT FOR ONE TOTAL PRICE • To {city}</p>
-                      <p className="text-[11px] mt-1">Don't trust our price. Ask agent: "What is your ONE TOTAL price?" Market: ₦10,000-₦18,000/kg total. If agent says ₦30,000/kg, he is cheating.</p>
-                    </div>
-                    {a.verificationChecklist && <div className="bg-green-50 p-2 rounded-lg mt-2">{a.verificationChecklist.map((v: string, vi: number) => (<p key={vi} className="text-[11px]">{v}</p>))}</div>}
-                    <p className="text-[11px] text-orange-700 bg-orange-50 p-2 rounded-lg mt-2">{a.safetyAdvice || a.verifiedNote || "Test with small order first."}</p>
+                    <div className="flex justify-between items-start gap-2"><p className="font-bold text-sm">{a.name}</p><span className={`text-[10px] px-2 py-1 rounded-full font-bold shrink-0 ${trust.color}`}>{trust.label}</span></div>
+                    <div className="mt-2"><div className="flex justify-between text-[11px] font-bold"><span>Trust Score</span><span>{trust.score}/100</span></div><div className="w-full bg-gray-100 h-2.5 rounded-full mt-1 overflow-hidden"><div className={`h-full rounded-full ${trust.score >= 85 ? "bg-green-600" : trust.score >= 65 ? "bg-green-400" : trust.score >= 45 ? "bg-orange-400" : "bg-red-500"}`} style={{ width: `${trust.score}%` }}></div></div></div>
                     <a href={chatLink} target="_blank" className="block text-center text-xs bg-green-600 text-white py-2.5 rounded-lg mt-2 font-bold">Chat Agent - Ask His Price, Deliver To {city}</a>
-                    <p className="text-[10px] text-gray-500 mt-1 text-center">You came back to NaijaImport for this Trust Score. AliExpress does not give you this.</p>
                   </div>
                 );
               })}
-              {data.agentSafetyTip && <p className="text-[11px] text-red-700 bg-red-50 p-2 rounded-lg mt-3">⚠️ {data.agentSafetyTip}</p>}
               <button onClick={() => setData(null)} className="w-full text-center text-xs text-gray-500 underline mt-3">← Back to Home Deals</button>
             </div>
           </div>
         )}
-
         {!data && !loading && (
           <div className="mt-3">
-            <div className="flex justify-between items-center px-1">
-              <h3 className="font-black text-base">Find Products In {city}</h3>
-              <span className="text-xs text-gray-500">All Sites, All Countries</span>
-            </div>
             <div className="grid grid-cols-2 gap-2.5 mt-2.5">
               {TRENDING.map((p) => (
                 <button key={p.name} onClick={() => search(p.name)} className="bg-white rounded-xl border overflow-hidden text-left">
-                  <div className="relative">
-                    <img src={p.img} alt={p.name} className="w-full h-36 object-cover" />
-                    <span className="absolute top-2 right-2 bg-black/70 text-white text-[10px] px-1.5 py-0.5 rounded-full">{p.stock}</span>
-                  </div>
-                  <div className="p-2.5">
-                    <p className="font-semibold text-[13px] leading-tight line-clamp-2 min-h-[34px]">{p.name}</p>
-                    <p className="text-[11px] text-gray-500 mt-0.5">⭐ {p.rating} ({p.reviews})</p>
-                    <p className="text-[11px] text-blue-600 font-bold mt-1">Check Price On All Sites →</p>
-                    <button onClick={(e) => { e.stopPropagation(); toggleSave(p.name); }} className="text-[11px] font-bold mt-1">{saved.includes(p.name) ? "⭐ Saved" : "☆ Save"}</button>
-                  </div>
+                  <div className="relative"><img src={p.img} alt={p.name} className="w-full h-36 object-cover" /><span className="absolute top-2 right-2 bg-black/70 text-white text-[10px] px-1.5 py-0.5 rounded-full">{p.stock}</span></div>
+                  <div className="p-2.5"><p className="font-semibold text-[13px] leading-tight line-clamp-2 min-h-[34px]">{p.name}</p><p className="text-[11px] text-gray-500 mt-0.5">⭐ {p.rating} ({p.reviews})</p><p className="text-[11px] text-blue-600 font-bold mt-1">Check Price On All Sites →</p><button onClick={(e) => { e.stopPropagation(); toggleSave(p.name); }} className="text-[11px] font-bold mt-1">{saved.includes(p.name) ? "⭐ Saved" : "☆ Save"}</button></div>
                 </button>
               ))}
-            </div>
-            <div className="bg-white rounded-2xl border p-4 mt-4">
-              <p className="font-bold text-sm">How It Works? Why You Will Come Back</p>
-              <p className="text-xs text-gray-600 mt-1 leading-relaxed">1. Search product.<br />2. We show ALL sites - China, Dubai, Turkey, USA, UK, India, Nigeria. You check price yourself.<br />3. You SAVE product - Come back tomorrow to check again.<br />4. We show Agent Trust Score 0-100 - You know if agent is scammer or not.<br />5. Send best one to agent. Agent buys SAME by PHOTO, sends you photo + his price. You tap YES or NO.<br /><br />Links are free. Trust is NOT free. That's why you come back to NaijaImport.</p>
             </div>
           </div>
         )}
