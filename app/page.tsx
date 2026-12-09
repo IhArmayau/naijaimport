@@ -146,7 +146,6 @@ export default function Home() {
   const [copied, setCopied] = useState("");
   const [checkedSites, setCheckedSites] = useState<Record<string, boolean>>({});
   const [countryFilter, setCountryFilter] = useState("All");
-  // FIXED - No localStorage in useState, only in useEffect (browser only)
   const [saved, setSaved] = useState<string[]>([]);
   const [history, setHistory] = useState<string[]>([]);
 
@@ -197,8 +196,12 @@ export default function Home() {
     });
   };
 
+  // FIXED - No duplicate keys, no TS2783
   const toggleCheck = (key: string, field: "photo" | "specs" | "color" | "size") => {
-    setChecks((prev) => ({ ...prev, [key]: { photo: false, specs: false, color: false, size: false, ...(prev[key] || {}), [field]: !(prev[key]?.[field]) } }));
+    setChecks((prev) => {
+      const cur = prev[key] || { photo: false, specs: false, color: false, size: false };
+      return { ...prev, [key]: { ...cur, [field]: !cur[field] } };
+    });
   };
   const copyText = async (text: string, id: string) => {
     try { await navigator.clipboard.writeText(text); } catch { }
